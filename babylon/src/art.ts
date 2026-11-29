@@ -11,7 +11,7 @@ const ink = '#24252c', navy = '#273549', navyFold = '#34465e', coral = '#f65938'
 type Ring = readonly [y: number, radiusX: number, radiusZ: number, centerZ?: number, centerX?: number];
 type Point = [number, number, number];
 
-export function buildCourier(scene: Scene) {
+export function buildCourier(scene: Scene, packPivot?: TransformNode) {
   const fabric = new StandardMaterial('authored flat colors', scene);
   fabric.specularColor = Color3.Black();
   function joint(name: string, parent: TransformNode | null, x = 0, y = 0, z = 0) {
@@ -70,17 +70,20 @@ export function buildCourier(scene: Scene) {
   for (const s of [-1,1]) {
     jacket.loft(ink, [[.13,.020,.05,.102,s*.11],[.36,.025,.056,.122,s*.13],[.435,.03,.072,.053,s*.14]], 6);
   }
-  jacket.loft(ink, [[.075,.265,.20,-.201],[.10,.287,.22,-.206],[.392,.287,.22,-.206]], 4);
-  jacket.loft(red, [[.112,.283,.216,-.21],[.38,.283,.216,-.21]], 4);
-  jacket.loft(coral, [[.37,.293,.225,-.207],[.411,.293,.226,-.207],[.444,.276,.21,-.204]], 4);
-  jacket.loft(ink, [[.381,.297,.229,-.207],[.395,.297,.229,-.207]], 4);
-  jacket.loft(ink, [[.436,.065,.033,-.196],[.464,.064,.032,-.196]], 4);
+  if (packPivot) packPivot.parent = spine;
+  const bag = packPivot ? skinMesh(packPivot) : jacket;
+  bag.loft(ink, [[.075,.265,.20,-.201],[.10,.287,.22,-.206],[.392,.287,.22,-.206]], 4);
+  bag.loft(red, [[.112,.283,.216,-.21],[.38,.283,.216,-.21]], 4);
+  bag.loft(coral, [[.37,.293,.225,-.207],[.411,.293,.226,-.207],[.444,.276,.21,-.204]], 4);
+  bag.loft(ink, [[.381,.297,.229,-.207],[.395,.297,.229,-.207]], 4);
+  bag.loft(ink, [[.436,.065,.033,-.196],[.464,.064,.032,-.196]], 4);
   jacket.finish();
+  if (packPivot) bag.finish();
   const panel = new Mesh('original authored pack panel', scene);
   const panelData = new VertexData();
   panelData.positions = [-.196,.095,-.365, .196,.095,-.365, .196,.382,-.365, -.196,.382,-.365];
   panelData.indices = [0,1,2,0,2,3]; panelData.normals = [0,0,-1,0,0,-1,0,0,-1,0,0,-1];
-  panelData.uvs = [0,1,1,1,1,0,0,0]; panelData.applyToMesh(panel); panel.parent = spine;
+  panelData.uvs = [0,1,1,1,1,0,0,0]; panelData.applyToMesh(panel); panel.parent = packPivot ?? spine;
   const label = new StandardMaterial('delivery patch', scene);
   label.diffuseTexture = new Texture(new URL('../../mods/kusneman/courier/pack-panel.png', import.meta.url).href, scene, true, false, Texture.NEAREST_SAMPLINGMODE);
   label.specularColor = Color3.Black(); panel.material = label; panel.isPickable = false;
@@ -132,5 +135,5 @@ export function buildCourier(scene: Scene) {
     }
   }
   pose(0,0,false);
-  return {player,pose};
+  return {player, pose, rig: { hips, spine, head, limbs }};
 }

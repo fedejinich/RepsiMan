@@ -104,5 +104,5 @@ export async function loadDiscCourier(scene: Scene, assetUrl: string) {
     bones.forEach((bone, i) => { bone.getLocalMatrix().copyFrom(frame[i]!); bone.markAsDirty(); });
   }
   pose(0, 0, false);
-  return { player, pose };
+  return { player, pose, bones, run, mesh };
 }
