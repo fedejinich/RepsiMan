@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'repsiman-shell-v1.0.0-15';
+const SHELL_CACHE = 'repsiman-shell-kusneman-1';
 const SHELL_ASSETS = [
   '/',
   '/index.html',

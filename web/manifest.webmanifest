@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Pepsiman Recompiled",
-  "short_name": "Pepsiman",
-  "description": "A WebAssembly-first recompilation of Pepsiman with optional modern quality-of-life features.",
+  "name": "KUSNEMAN!",
+  "short_name": "KUSNEMAN!",
+  "description": "A courier arcade mod for your local PlayStation disc.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

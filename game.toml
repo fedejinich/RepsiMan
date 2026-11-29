@@ -15,7 +15,7 @@ out_dir = "generated"
 
 [runtime]
 debug_port = 4471
-window_title = "Pepsiman Recompiled"
+window_title = "KUSNEMAN!"
 memcard_dir = "saves"
 disc_speed = "1x"
 bios_hle = false

@@ -3,85 +3,37 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="Play Pepsiman online in your browser through a WebAssembly static recompilation of the PS1 game, with widescreen, controllers, saves, and optional QoL features.">
+  <meta name="description" content="Play KUSNEMAN!, a courier arcade mod for your local PlayStation disc.">
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
   <meta name="author" content="Olim · ol.mr">
   <meta name="theme-color" content="#0a0a0a">
-  <meta name="application-name" content="Pepsiman Recompiled">
-  <link rel="canonical" href="https://pepsiman.ol.mr/">
-  <link rel="sitemap" type="application/xml" href="https://pepsiman.ol.mr/sitemap.xml">
+  <meta name="application-name" content="KUSNEMAN!">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Recomps">
-  <meta property="og:locale" content="en_US">
-  <meta property="og:title" content="Play Pepsiman Online · Pepsiman Recompiled">
-  <meta property="og:description" content="A browser-native WebAssembly recompilation of the cult PlayStation runner, with widescreen, controllers, persistent saves, and optional QoL features.">
-  <meta property="og:url" content="https://pepsiman.ol.mr/">
-  <meta property="og:image" content="https://pepsiman.ol.mr/og.png?v=logo-1">
+  <meta property="og:title" content="KUSNEMAN!">
+  <meta property="og:description" content="A courier arcade mod for your local PlayStation disc.">
+  <meta property="og:image" content="/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:type" content="image/png">
-  <meta property="og:image:alt" content="Pepsiman Recompiled logo">
+  <meta property="og:image:alt" content="KUSNEMAN!">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Play Pepsiman Online · Pepsiman Recompiled">
-  <meta name="twitter:description" content="A browser-native WebAssembly recompilation of the cult PlayStation runner, with modern visual and quality-of-life options.">
-  <meta name="twitter:image" content="https://pepsiman.ol.mr/og.png?v=logo-1">
-  <meta name="twitter:image:alt" content="Pepsiman Recompiled logo">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-  <title>Play Pepsiman Online in Your Browser | Pepsiman Recompiled</title>
+  <title>KUSNEMAN!</title>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "WebSite",
-        "@id": "https://pepsiman.ol.mr/#website",
-        "url": "https://pepsiman.ol.mr/",
-        "name": "Pepsiman Recompiled",
-        "description": "Play Pepsiman online through a browser-native WebAssembly static recompilation of the original PlayStation game.",
-        "inLanguage": "en",
-        "creator": {
-          "@type": "Person",
-          "name": "Olim",
-          "url": "https://ol.mr/"
-        }
-      },
-      {
-        "@type": ["VideoGame", "SoftwareApplication"],
-        "@id": "https://pepsiman.ol.mr/#game",
-        "name": "Pepsiman Recompiled",
-        "url": "https://pepsiman.ol.mr/",
-        "mainEntityOfPage": { "@id": "https://pepsiman.ol.mr/#website" },
-        "image": "https://pepsiman.ol.mr/og.png?v=logo-1",
-        "description": "A WebAssembly-first static recompilation of Pepsiman for modern web browsers with widescreen, controller support, persistent PlayStation memory cards, and optional quality-of-life features.",
-        "applicationCategory": "GameApplication",
-        "operatingSystem": "Modern web browser",
-        "gamePlatform": ["Web browser", "Windows", "macOS", "Linux", "Android"],
-        "playMode": "SinglePlayer",
-        "genre": ["Action", "Runner"],
-        "softwareVersion": "1.0",
-        "isAccessibleForFree": true,
-        "author": {
-          "@type": "Person",
-          "name": "Olim",
-          "url": "https://ol.mr/"
-        },
-        "sameAs": ["https://github.com/kem0x/RepsiMan"],
-        "featureList": [
-          "Experimental widescreen presentation",
-          "60 FPS presentation smoothing",
-          "Gamepad support and keyboard remapping",
-          "Persistent PlayStation memory cards",
-          "Enhanced pause menu and level select",
-          "Per-scene personal bests and online leaderboards",
-          "Offline progressive web app support"
-        ]
-      }
-    ]
+    "@type": "VideoGame",
+    "name": "KUSNEMAN!",
+    "image": "/og.png",
+    "isBasedOn": "https://github.com/kem0x/RepsiMan",
+    "gamePlatform": "Web browser",
+    "playMode": "SinglePlayer",
+    "genre": "Runner"
   }
   </script>
   <script>
@@ -207,7 +159,7 @@
       max-width: 440px;
       margin-top: 22px;
     }
-    .redrink-art {
+    .courier-icon {
       display: block;
       width: 100%;
       height: auto;
@@ -681,35 +633,6 @@
       pointer-events: none;
       white-space: pre;
     }
-    .title-logo-frame {
-      position: absolute;
-      top: 0;
-      left: 50%;
-      z-index: 3;
-      width: auto;
-      max-width: 100%;
-      height: 100%;
-      aspect-ratio: 4 / 3;
-      pointer-events: none;
-      transform: translateX(-50%);
-    }
-    .title-logo-frame::before {
-      position: absolute;
-      top: 3%;
-      left: 3%;
-      width: 94%;
-      height: 51%;
-      background: #000;
-      content: "";
-    }
-    .title-logo-frame img {
-      position: absolute;
-      top: 4%;
-      left: 4%;
-      width: 92%;
-      height: auto;
-      image-rendering: auto;
-    }
     html.widescreen-output .screen { aspect-ratio: 16 / 9; }
     :root:fullscreen body,
     :root:-webkit-full-screen body {
@@ -758,23 +681,6 @@
     html.smooth-output canvas { image-rendering: auto; }
     canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--foreground); }
     [hidden] { display: none !important; }
-    .recompiled-mark {
-      position: absolute;
-      right: clamp(10px, 2vw, 24px);
-      bottom: clamp(8px, 1.6vw, 18px);
-      z-index: 3;
-      color: #fff;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: clamp(7px, .95vw, 13px);
-      font-style: italic;
-      font-weight: 800;
-      letter-spacing: .16em;
-      line-height: 1;
-      pointer-events: none;
-      text-shadow: 0 2px 0 #183678, 2px 0 0 #b7272f;
-      transform: skewX(-8deg);
-      white-space: nowrap;
-    }
     .qol-pause {
       position: absolute;
       inset: 0;
@@ -946,7 +852,7 @@
   <header class="site-header">
     <a href="https://recomps.ol.mr" aria-label="Return to Recomps">ol.mr / recomps</a>
     <div class="header-actions">
-      <span class="header-label">Pepsiman · PlayStation</span>
+      <span class="header-label">KUSNEMAN! · PlayStation</span>
       <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode"><span aria-hidden="true">☾</span></button>
       <a href="https://github.com/kem0x/RepsiMan" target="_blank" rel="noopener noreferrer">Source</a>
     </div>
@@ -954,10 +860,10 @@
   <section class="app-layout">
     <aside class="intro">
       <p class="release-line">Version 1.0 · Browser edition</p>
-      <h1>Pepsiman,<br>recompiled.</h1>
+      <h1>KUSNEMAN!</h1>
       <div class="intro-summary">
-        <p class="lede">Play Pepsiman online in a modern browser through a WebAssembly-first static recompilation of the original PlayStation game, with optional visual and quality-of-life features. Bring your own legally obtained Pepsiman disc files; the open-source BIOS is included.</p>
-        <img class="redrink-art" src="/icons/icon-512.png" width="512" height="512" alt="Pepsiman RE-DRINK! artwork">
+        <p class="lede">Play the courier arcade mod in your browser. Bring your own legally obtained Pepsiman disc files; the open-source BIOS is included.</p>
+        <img class="courier-icon" src="/icons/icon-512.png" width="512" height="512" alt="">
       </div>
       <p class="framework-credit">Built with <a href="https://github.com/mstan/psxrecomp" rel="noopener noreferrer" target="_blank">PSXRecomp</a>. Static recompilation translates the original executable for modern hardware; unlike a full source-code decompilation, it does not recreate the game as a conventional source port.</p>
       <div class="feature-preview">
@@ -1033,12 +939,8 @@
         </div>
       </details>
       <div class="screen">
-        <canvas id="canvas" width="640" height="480" tabindex="0" aria-label="Pepsiman game screen"></canvas>
-        <div class="title-logo-frame" id="title-logo-frame" hidden aria-hidden="true">
-          <img src="/assets/title-logo-recompiled.png" alt="">
-        </div>
+        <canvas id="canvas" width="640" height="480" tabindex="0" aria-label="KUSNEMAN! game screen"></canvas>
         <pre class="perf-hud" id="perf-hud" hidden>Waiting for runtime…</pre>
-        <div class="recompiled-mark" id="recompiled-mark" hidden>RECOMPILED BY OL.MR</div>
         <button class="fullscreen-exit" id="fullscreen-exit" type="button" aria-label="Exit fullscreen">Exit</button>
         <div class="qol-pause" id="qol-pause" hidden>
           <div class="qol-pause-panel" role="dialog" aria-modal="true" aria-labelledby="qol-pause-title">
@@ -1090,7 +992,7 @@
 </main>
 <dialog class="controls-dialog" id="kusneman-prologue" aria-labelledby="kusneman-title" lang="es-AR">
   <p class="section-label">Primer reparto</p>
-  <h2 id="kusneman-title">Kusneman</h2>
+  <h2 id="kusneman-title">KUSNEMAN!</h2>
   <p>A Kusne el jefe le rompía tanto las pelotas que un día renunció. Pero había que darle de comer a la familia.</p>
   <p>Así que se calzó la mochila de Rappi y salió a repartir. ¿En bici? No. <strong>Corriendo.</strong></p>
   <form method="dialog"><button class="action-button" autofocus>Salir a repartir</button></form>
@@ -1242,9 +1144,7 @@
   const logNode = document.getElementById('log');
   const canvas = document.getElementById('canvas');
   const screenNode = canvas.closest('.screen');
-  const titleLogoFrame = document.getElementById('title-logo-frame');
   const perfHud = document.getElementById('perf-hud');
-  const recompiledMark = document.getElementById('recompiled-mark');
   const qolPause = document.getElementById('qol-pause');
   const runResult = document.getElementById('run-result');
   const runResultList = document.getElementById('run-result-list');
@@ -1353,7 +1253,7 @@
     ['widescreen', 'Widescreen', 'Use the experimental 16:9 world view; FMVs remain pillarboxed at 4:3.', true],
     ['geometryCorrection', 'Geometry correction', 'Reduce 3D vertex wobble and polygon seams with experimental subpixel projection; some scenes may still show artifacts.', true, true],
     ['textureCorrection', 'Texture correction', 'Reduce affine texture warping with experimental perspective-correct mapping; some scenes may still show artifacts.', false, true],
-    ['unlimitedLives', 'Unlimited lives', 'Keep Pepsiman’s remaining lives at 99 during gameplay.', false],
+    ['unlimitedLives', 'Unlimited lives', 'Keep the courier’s remaining lives at 99 during gameplay.', false],
     ['pauseOnBlur', 'Pause when unfocused', 'Freeze the game when this tab is hidden or loses visibility.', false],
     ['smoothOutput', 'Smooth output', 'Use browser filtering instead of crisp nearest-neighbor pixels.', false],
     ['memoryCardAutosave', 'Memory-card autosave', 'Persist both real PS1 memory cards in this browser.', false],
@@ -2402,7 +2302,6 @@
     qolPause.classList.remove('transitioning');
     document.getElementById('qol-pause-title').textContent = 'Paused';
     qolPause.hidden = false;
-    recompiledMark.hidden = true;
     applyPauseState();
     /* Start may still be physically held on the frame that opened this menu.
      * Capture it as the baseline so it cannot immediately trigger Resume. */
@@ -2562,7 +2461,7 @@
       if (!Module._psx_web_pepsiman_request_level(stage - 1, scene, route))
         throw new Error('Another level transition is already running.');
       if (await waitForLevelAction() !== 3)
-        throw new Error('Pepsiman did not accept the requested level.');
+        throw new Error('The game did not accept the requested level.');
       currentLevel = { stage, scene };
       liveLevelKey = targetKey;
       observedLevelKey = targetKey;
@@ -2731,6 +2630,26 @@
     }
   }
 
+  const titleProbe = document.createElement('canvas');
+  titleProbe.width = 48;
+  titleProbe.height = 12;
+  const titlePixels = titleProbe.getContext('2d', {willReadFrequently: true});
+  let nextTitleProbe = 0, titleVisible = false;
+  function visibleTitle() {
+    const now = performance.now();
+    if (now < nextTitleProbe) return titleVisible;
+    nextTitleProbe = now + 250;
+    // Telemetry only. The PS1 draws the title independently of this sample.
+    titlePixels.drawImage(canvas, 0, 0, canvas.width, canvas.height / 2, 0, 0, 48, 12);
+    const rgba = titlePixels.getImageData(0, 0, 48, 12).data;
+    let amber = 0;
+    for (let i = 0; i < rgba.length; i += 4) {
+      if (rgba[i] > 140 && rgba[i + 1] > 80 && rgba[i] - rgba[i + 1] > 30 &&
+          rgba[i + 1] - rgba[i + 2] > 30) amber++;
+    }
+    return titleVisible = amber > 24;
+  }
+
   function pollGameUi() {
     if (started && typeof Module?._psx_web_get_cdda_track === 'function')
       currentCddaTrack = Module._psx_web_get_cdda_track();
@@ -2761,13 +2680,7 @@
     if (started && typeof Module?._psx_web_texture_correction_hits === 'function')
       screenNode.dataset.textureHits = String(Module._psx_web_texture_correction_hits());
 
-    const titleScreen = started && qolPause.hidden &&
-      Boolean(Module?._psx_web_pepsiman_is_title_screen?.());
-    titleLogoFrame.hidden = !titleScreen;
-    screenNode.dataset.titleScreen = titleScreen ? 'true' : 'false';
-
-    /* Track 7 is the short title theme; track 8 is the three-minute ending. */
-    recompiledMark.hidden = !(started && currentCddaTrack === 7 && qolPause.hidden);
+    screenNode.dataset.titleScreen = String(started && currentCddaTrack === 7 && qolPause.hidden && visibleTitle());
     pauseButton.disabled = !started || (!gameplayActive() && qolPause.hidden);
     levelsButton.disabled = !started || (!gameplayActive() && !atFreePlaySelector) || pauseTransitionActive;
 
@@ -2845,9 +2758,6 @@
     qolPause.hidden = false;
     pauseButton.disabled = false;
     qolPause.querySelector('[data-pause-action="resume"]').focus();
-  } else if (uiPreview === 'title') {
-    titleLogoFrame.hidden = false;
-    recompiledMark.hidden = false;
   } else if (uiPreview === 'result') {
     setRunning(true);
     showTimeTrialResult({
@@ -3408,6 +3318,56 @@
     Module.FS.writeFile(targetPath, bytes, { canOwn: true });
     return bytes.byteLength;
   }
+  async function installTitleTexture(cueName) {
+    const fs = Module.FS;
+    const cue = fs.readFile(`/game/disc/${cueName}`, {encoding: 'utf8'});
+    const file = /^\s*FILE\s+"([^"/\\]+)"\s+BINARY\s+TRACK\s+01\s+MODE2\/2352\b/im.exec(cue)?.[1];
+    if (!file) throw new Error('Expected a MODE2/2352 Track 1 in the CUE.');
+    // SLPS-01762: CDDATA/1/1002, offset 0x262a4. Only touch the private MEMFS copy.
+    const tim = new Uint8Array(25120);
+    const track = fs.open(`/game/disc/${file}`, 'r+');
+    function transfer(write) {
+      for (let i = 0; i < tim.length;) {
+        const logical = 1052 * 2048 + 0x262a4 + i;
+        const offset = logical % 2048;
+        const length = Math.min(2048 - offset, tim.length - i);
+        const raw = Math.floor(logical / 2048) * 2352 + 24 + offset;
+        const count = write ? fs.write(track, tim, i, length, raw) : fs.read(track, tim, i, length, raw);
+        if (count !== length) throw new Error('Incomplete title texture in the data track.');
+        i += length;
+      }
+    }
+    try {
+      transfer(false);
+      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', tim));
+      if (Array.from(hash, n => n.toString(16).padStart(2, '0')).join('') !==
+          'd6af023a4ed5dbd791aa4b8906df97e62f11102ad54c98df2dc81cff93ed0f95')
+        throw new Error('Unsupported disc title texture; the game was not started.');
+      const image = new Image();
+      image.src = '/assets/title-logo-recompiled.png';
+      await image.decode();
+      if (image.naturalWidth !== 256 || image.naturalHeight !== 96) throw new Error('Invalid title artwork.');
+      const context = new OffscreenCanvas(256, 96).getContext('2d');
+      context.drawImage(image, 0, 0);
+      const pixels = context.getImageData(0, 0, 256, 96).data;
+      const palette = new Map([[0, 0]]);
+      const words = new DataView(tim.buffer);
+      tim.fill(0, 20, 532);
+      for (let p = 0; p < 256 * 96; p++) {
+        const i = 4 * p;
+        const color = !pixels[i + 3] ? 0 : 0x8000 | (pixels[i] >> 3) |
+          (pixels[i + 1] >> 3) << 5 | (pixels[i + 2] >> 3) << 10;
+        if (!palette.has(color)) {
+          if (palette.size === 256) throw new Error('Too many colors in the title artwork.');
+          words.setUint16(20 + 2 * palette.size, color, true);
+          palette.set(color, palette.size);
+        }
+        tim[544 + p] = palette.get(color);
+      }
+      transfer(true);
+    } finally { fs.close(track); }
+  }
+
   async function installBundledOpenBios() {
     const fileName = settings.fastBoot ? 'openbios-fastboot.bin' : 'openbios.bin';
     const targetPath = `/bios/${fileName}`;
@@ -3428,7 +3388,7 @@
     const lowLatencyInput = settings.lowLatencyInput ? 'true' : 'false';
     const supersampling = settings.geometryCorrection ? 2 : 1;
     const aspectRatio = settings.widescreen ? '16:9' : '4:3';
-    return `[game]\nname = "Pepsiman"\nid = "SLPS-01762"\nexe = "game/SLPS_017.62"\ndisc = "/game/disc/${tomlString(cueName)}"\nload_address = "0x80010000"\nentry_pc = "0x80042C58"\ntext_size = "0x00085800"\nstack_base = "0x801FFFF0"\n\n[recompiler]\nseeds = "seeds/functions.txt"\nstrict = true\nout_dir = "generated"\n\n[runtime]\ndebug_port = 0\nwindow_title = "Pepsiman Recompiled — Web"\nmemcard_dir = "/saves"\ndisc_speed = "${discSpeed}"\nbios_hle = false\nfast_boot = false\noverlay_cache = false\noverlay_backend = "interp"\nturbo_loads = false\nhle_scheduler = true\n\n[video]\nrenderer = "software"\nsupersampling = ${supersampling}\nantialiasing = false\ntexture_filtering = "nearest"\naspect_ratio = "${aspectRatio}"\nlow_latency_input = ${lowLatencyInput}\nauto_skip_fmv = ${autoSkipFmv}\n\n[widescreen]\noffer = true\noffer_ultrawide = false\ngte_game_mode = true\nnative_wide = false\n\n[controller]\ndefault_analog = false\ndeadzone = 12000\n`;
+    return `[game]\nname = "Pepsiman"\nid = "SLPS-01762"\nexe = "game/SLPS_017.62"\ndisc = "/game/disc/${tomlString(cueName)}"\nload_address = "0x80010000"\nentry_pc = "0x80042C58"\ntext_size = "0x00085800"\nstack_base = "0x801FFFF0"\n\n[recompiler]\nseeds = "seeds/functions.txt"\nstrict = true\nout_dir = "generated"\n\n[runtime]\ndebug_port = 0\nwindow_title = "KUSNEMAN!"\nmemcard_dir = "/saves"\ndisc_speed = "${discSpeed}"\nbios_hle = false\nfast_boot = false\noverlay_cache = false\noverlay_backend = "interp"\nturbo_loads = false\nhle_scheduler = true\n\n[video]\nrenderer = "software"\nsupersampling = ${supersampling}\nantialiasing = false\ntexture_filtering = "nearest"\naspect_ratio = "${aspectRatio}"\nlow_latency_input = ${lowLatencyInput}\nauto_skip_fmv = ${autoSkipFmv}\n\n[widescreen]\noffer = true\noffer_ultrawide = false\ngte_game_mode = true\nnative_wide = false\n\n[controller]\ndefault_analog = false\ndeadzone = 12000\n`;
   }
 
   function finishGameLaunch() {
@@ -3487,10 +3447,13 @@
     Module.psxWebAudio.context.resume().catch(() => {});
   }
 
-  function launchGame(args) {
+  async function launchGame(cueName, biosPath) {
+    await installTitleTexture(cueName);
+    Module.FS.writeFile('/game.toml', makeGameConfig(cueName));
     canvas.focus();
     Module.psxWebAudioLocked = false;
-    Module.callMain(args);
+    Module.callMain(['--game', '/game.toml', '--bios', biosPath, '--disc', `/game/disc/${cueName}`,
+      '--renderer', 'software', '--no-launcher']);
     finishGameLaunch();
     setStatus('Running — gamepad and keyboard controls are active.');
   }
@@ -3522,16 +3485,8 @@
       Module.FS.writeFile('/keybinds.ini', keybindsIni());
       const biosPath = await installBundledOpenBios();
       if (preloadedTestAssets) {
-        const cueName = 'Pepsiman (Japan).cue';
-        Module.FS.writeFile('/game.toml', makeGameConfig(cueName));
         setStatus('Starting private preloaded test build…');
-        launchGame([
-          '--game', '/game.toml',
-          '--bios', biosPath,
-          '--disc', `/game/disc/${cueName}`,
-          '--renderer', 'software',
-          '--no-launcher'
-        ]);
+        await launchGame('Pepsiman (Japan).cue', biosPath);
         return;
       }
       if (remoteAssetsToken) {
@@ -3553,15 +3508,8 @@
           loaded += await installRemoteFile(`PEPSIMAN/${name}`, `/game/disc/${name}`);
           setStatus(`Read ${(loaded / 1048576).toFixed(1)} MiB from your Mac…`);
         }
-        Module.FS.writeFile('/game.toml', makeGameConfig(cueName));
         setStatus('Starting game…');
-        launchGame([
-          '--game', '/game.toml',
-          '--bios', biosPath,
-          '--disc', `/game/disc/${cueName}`,
-          '--renderer', 'software',
-          '--no-launcher'
-        ]);
+        await launchGame(cueName, biosPath);
         return;
       }
       const discFiles = currentDiscFiles();
@@ -3573,15 +3521,8 @@
         loaded += file.size;
         setStatus(`Loaded ${(loaded / 1048576).toFixed(1)} MiB of disc data…`);
       }
-      Module.FS.writeFile('/game.toml', makeGameConfig(cue.name));
       setStatus('Preparing game…');
-      launchGame([
-        '--game', '/game.toml',
-        '--bios', biosPath,
-        '--disc', `/game/disc/${cue.name}`,
-        '--renderer', 'software',
-        '--no-launcher'
-      ]);
+      await launchGame(cue.name, biosPath);
     } catch (error) {
       started = false;
       pauseButton.disabled = true;
