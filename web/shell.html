@@ -2962,7 +2962,8 @@
   }
 
   function currentDiscFiles() {
-    return selectedDiscFiles.length ? selectedDiscFiles : [...(discInput.files || [])];
+    const files = selectedDiscFiles.length ? selectedDiscFiles : [...(discInput.files || [])];
+    return files.filter(file => !file.name.startsWith('._'));
   }
 
   function selectedAssetState() {
