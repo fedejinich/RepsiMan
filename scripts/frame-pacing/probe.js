@@ -1,5 +1,5 @@
 () => {
-  const data = window.pacing = { frames: [], states: [], bytesAtTick: {}, audio: [], pcm: [], keys: [], errors: [] };
+  const data = window.pacing = { frames: [], states: [], bytesAtTick: {}, audio: [], pcm: [], keys: [], errors: [], events: [] };
   const WS = window.WebSocket;
   window.WebSocket = class extends WS {
     constructor(...args) {
@@ -16,6 +16,7 @@
           data.states.push([performance.now(), tick]);
           if (tick !== null) data.bytesAtTick[tick] = bytes;
         }
+        if (msg.type !== 'state') data.events.push([Math.round(performance.now()), msg.type, msg.message]);
         if (msg.type === 'result' || msg.type === 'error') data.errors.push(msg.message);
       });
     }

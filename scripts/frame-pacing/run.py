@@ -64,7 +64,8 @@ def wait_tick(page, target, deadline, boot=False):
     while monotonic() < deadline:
         tick, errors = page.evaluate('[pacing.states.at(-1)?.[1], pacing.errors]')
         if errors or (not boot and tick is None):
-            raise RuntimeError(errors or 'Race ended during measurement')
+            details = page.evaluate('({events:pacing.events,stateCount:pacing.states.length,last:pacing.states.at(-1),keys:pacing.keys})')
+            raise RuntimeError(f'{errors or "Race ended during measurement"}; {details}')
         if tick is not None and tick >= target:
             return
         page.wait_for_timeout(120 if boot else 15)
