@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "scene": "1-1",
+  "discSerial": "SLPS-01762",
+  "clock": {
+    "unit": "native retro_run call",
+    "rateHz": 60,
+    "hudZeroFrame": 1823,
+    "bootInputEndExclusive": 1805
+  },
+  "trace": {"firstFrame": 1819, "lastFrame": 2249, "stride": 2},
+  "cases": {
+    "neutral": {
+      "input": [],
+      "expected": "hit cyan car",
+      "landmarks": {
+        "nearSpawn": 1861,
+        "vanCrosses": 1921,
+        "brownCurbCar": 2061,
+        "cyanStartsMoving": 2057,
+        "cyanApproach": 2149,
+        "lastGroundedBeforeImpact": 2151,
+        "firstHitResponseInRam": 2153,
+        "visibleStumble": 2159
+      }
+    },
+    "jumpClear": {
+      "input": [{"button": "cross", "start": 2147, "endExclusive": 2155}],
+      "expected": "clear cyan car while staying on centerline",
+      "landmarks": {"apex": 2161, "firstGrounded": 2175, "runningAfterClear": 2195}
+    },
+    "strafeClear": {
+      "input": [{"button": "right", "start": 2123, "endExclusive": 2159}],
+      "expected": "pass cyan car on right without jumping",
+      "landmarks": {"runningAfterClear": 2195}
+    },
+    "jumpTooEarly": {
+      "input": [{"button": "cross", "start": 2135, "endExclusive": 2143}],
+      "expected": "land into cyan car and tumble"
+    },
+    "tapJump": {
+      "input": [{"button": "cross", "start": 1929, "endExclusive": 1937}],
+      "expected": "jump on open pavement",
+      "landmarks": {"apex": 1943, "firstGrounded": 1957},
+      "peakAboveGroundSourceUnits": 105
+    },
+    "holdJump": {
+      "input": [{"button": "cross", "start": 1929, "endExclusive": 1977}],
+      "expected": "jump higher and stay airborne longer",
+      "landmarks": {"firstApexSample": 1949, "lastApexSample": 1951, "firstGrounded": 1967},
+      "peakAboveGroundSourceUnits": 154
+    },
+    "leftPulse": {
+      "input": [{"button": "left", "start": 1929, "endExclusive": 1953}],
+      "expected": "move left and keep the new line on release",
+      "deltaRunnerXSourceUnits": -180
+    },
+    "rightPulse": {
+      "input": [{"button": "right", "start": 1929, "endExclusive": 1953}],
+      "expected": "move right and keep the new line on release",
+      "deltaRunnerXSourceUnits": 180
+    }
+  }
+}
