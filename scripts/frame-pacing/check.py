@@ -21,7 +21,7 @@ sound.onclick = () => {
 };
 const c=document.querySelector('canvas').getContext('2d');
 let n=0, phase=0; function paint(t){hud.textContent=++n;
- if(phase && n%phase===0){c.fillStyle=n/phase%2?'white':'black';c.fillRect(0,0,256,192);} requestAnimationFrame(paint);}
+ if(phase){const colors=phase===2?['#070707','#080808']:['white','black']; c.fillStyle=colors[n%2];c.fillRect(0,0,256,192);} requestAnimationFrame(paint);}
 requestAnimationFrame(paint);</script>'''
 
 
@@ -47,15 +47,21 @@ async def main():
         await page.wait_for_timeout(500)
         await page.evaluate('pacing.frames=[]; pacing.pcm=[]; silence()')
         await page.wait_for_timeout(650)
-        still = await page.evaluate('pacing.frames.map(f=>f[2])')
+        still = await page.evaluate('pacing.frames.map(f=>f[5])')
         audio = await page.evaluate('pacing.pcm')
         assert still and len(set(still)) == 1, 'HUD changes counted as game frames'
         quiet = sum(f[2] for f in audio if f[3] < .0001)
         assert max(f[3] for f in audio) > .01 and 80 <= quiet <= 160, (quiet, audio[:3])
+        await page.evaluate('phase=2')
+        await page.wait_for_timeout(100)
+        await page.evaluate('pacing.frames=[]')
+        await page.wait_for_timeout(350)
+        noise = await page.evaluate('pacing.frames.map(f=>f[5])')
+        assert noise and len(set(noise)) == 1, 'Codec-size noise counted as movement'
         await page.evaluate('pacing.frames=[]; phase=1')
         await page.wait_for_timeout(1500)
         frames = await page.evaluate('pacing.frames')
-        unique = [f[1] for i, f in enumerate(frames) if i == 0 or f[2] != frames[i-1][2]]
+        unique = [f[1] for i, f in enumerate(frames) if i == 0 or f[5] != frames[i-1][5]]
         dt = median(r-l for l, r in zip(unique, unique[1:]))
         assert len(unique) > 60 and 10 < dt < 22, (len(unique), dt)
         await b.close()

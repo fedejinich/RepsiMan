@@ -41,13 +41,13 @@ def run(url, proxy=None):
             first = page.evaluate('pacing.states.at(-1)')
             print('Active window', first, flush=True)
             deadline = monotonic() + 40
-            for index, target in enumerate(range(35, 500, 65)):
+            for index, target in enumerate(range(35, 845, 65)):
                 key = 'KeyX' if index % 2 == 0 else 'KeyI'
                 wait_tick(page, first[1] + target, deadline)
                 page.keyboard.down(key)
                 page.wait_for_timeout(240)
                 page.keyboard.up(key)
-            wait_tick(page, first[1] + 545, deadline)
+            wait_tick(page, first[1] + 900, deadline)
             last = page.evaluate('pacing.states.at(-1)')
             data = page.evaluate('JSON.parse(JSON.stringify(pacing))')
             if errors or data['errors'] or not first[1] or last[1] is None:

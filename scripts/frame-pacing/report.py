@@ -52,7 +52,8 @@ def summary(data):
     if not states or any(t is None for t in states) or states != sorted(states) or last <= first:
         raise ValueError('Not a continuous active race')
     frames = [f for f in data['frames'] if lo <= f[0] <= hi]
-    distinct = [f for i, f in enumerate(frames) if i == 0 or f[2] != frames[i-1][2]]
+    image = 5 if frames and len(frames[0]) > 5 else 2
+    distinct = [f for i, f in enumerate(frames) if i == 0 or f[image] != frames[i-1][image]]
     intervals = [right[1]-left[1] for left, right in zip(distinct, distinct[1:])]
     if len(intervals) < 2:
         raise ValueError('No moving imagery')
@@ -68,9 +69,12 @@ def summary(data):
     pcm_holes = [max(0, b[1]-a[1]-a[2]) for a, b in zip(pcm, pcm[1:])]
     wall_ms = hi-lo
     guest_ms = (last-first)*1001/60
+    wire = data.get('bytesAtTick', {})
+    mbps = (wire[str(last)]-wire[str(first)])*.008/wall_ms if str(first) in wire else None
     return dict(chrome=data['chrome'], profile=data.get('link', {}).get('profile', 'direct'),
-                ticks=[first, last], wall_s=round(wall_ms/1000, 3), guest_s=round(guest_ms/1000, 3),
+                ticks=[first, last], media_mbps=round(mbps, 2) if mbps is not None else None, wall_s=round(wall_ms/1000, 3), guest_s=round(guest_ms/1000, 3),
                 guest_wall_ratio=round(guest_ms/wall_ms, 3), distinct=len(distinct),
+                hash_distinct=sum(i == 0 or f[2] != frames[i-1][2] for i, f in enumerate(frames)),
                 fps=round(len(intervals)*1000/(distinct[-1][1]-distinct[0][1]), 2),
                 p50_ms=quantile(intervals, .5), p95_ms=quantile(intervals, .95), p99_ms=quantile(intervals, .99),
                 stalls_gt100=sum(dt > 100 for dt in intervals), max_interval_ms=round(max(intervals), 1),
