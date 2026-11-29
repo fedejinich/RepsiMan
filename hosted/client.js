@@ -171,10 +171,10 @@ function onMessage(current, data) {
     case 'ready':
       current.ready = true;
       byId('notice').textContent = '';
-      byId('hint').textContent = 'En la portada, apretá Enter. En el menú, elegí con S.';
+      byId('hint').textContent = 'Salí a repartir. Usá las flechas para moverte.';
       break;
     case 'state':
-      byId('hint').textContent = info.active ? `Nivel ${info.level}` : info.title ? 'Portada: apretá Enter.' : info.menu ? 'Menú: elegí con las flechas y confirmá con S.' : 'Preparando el recorrido…';
+      byId('hint').textContent = info.active ? `Nivel ${info.level}` : 'Preparando el recorrido…';
       byId('clock').textContent = info.active ? formatTicks(info.ticks) : '';
       break;
     case 'result':

@@ -88,6 +88,7 @@ def verify(url, out):
                 print(f'{i=} {state=} {video_frames=}', flush=True)
             if state.get('active') and state.get('level') == '1-1' and state['ticks'] > 240:
                 before = state['ticks']
+                assert sent == [{'nickname': 'Rayo de Boedo'}], 'Gameplay required input after clicking Play'
                 touch('ArrowRight')
                 page.keyboard.down('ArrowLeft')
                 page.wait_for_timeout(350)
@@ -119,13 +120,6 @@ def verify(url, out):
             if marker and marker not in sampled and (marker != 'menu' or 'title' in sampled):
                 sampled.add(marker)
                 page.locator('#screen').screenshot(path=out / f'{marker}.png')
-            if state.get('menu'):
-                touch('KeyS')
-            elif state.get('title') or i % 3 == 0:
-                key = 'Enter' if state.get('title') or i % 2 == 0 else 's'
-                page.keyboard.down(key)
-                page.wait_for_timeout(350)
-                page.keyboard.up(key)
         page.screenshot(path=out / 'timeout.png')
         raise RuntimeError(f'No advancing Stage 1 reached: {state}, {errors}')
 

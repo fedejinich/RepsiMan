@@ -4,6 +4,7 @@ import base64
 import logging
 import struct
 from pathlib import Path
+from time import monotonic
 from urllib.parse import urlsplit
 
 from aiohttp import ClientError
@@ -21,6 +22,8 @@ STATE = '''() => {
   return {
     level: screen.level || '', active: screen.gameplayActive === 'true', ticks: +screen.trialTicks || 0,
     menu: Boolean(Module._psx_web_pepsiman_is_main_menu()), title: screen.titleScreen === 'true',
+    vblank: Module._psx_web_perf_vblanks(), track: +screen.cddaTrack || 0,
+    trial: Number(screen.trialLevel ?? -1),
     run: run && +screen.trialLevel === 0 ? [run.serial, run.level, run.route, run.ruleset] : null,
     result: result && !document.querySelector('#run-result').hidden ? {
       serial: Module._psx_web_time_trial_result_run_serial(), level: result.level, route: result.route,
@@ -51,6 +54,7 @@ class Game:
         self.nickname, self.player = nickname, player
         self.rank_confirmed_clears = rank_confirmed_clears
         self.page = None
+        self.ready_at = None
         self.held = set()
 
     async def keys(self, desired):
@@ -102,8 +106,7 @@ class Game:
             await page.add_style_tag(content=crop)
             await page.locator('#canvas').focus()
             cdp = await ctx.new_cdp_session(page)
-            self.page = page
-            await self.ws.send_json({'type': 'ready'})
+            await self.ws.send_json({'type': 'status', 'message': 'Cargando el primer reparto…'})
             async with asyncio.TaskGroup() as tasks:
                 picture = tasks.create_task(self.video(cdp))
                 sound = tasks.create_task(self.audio(page, rate))
@@ -131,9 +134,29 @@ class Game:
     async def trials(self, page):
         run_serial = 0
         ticket = None
+        next_pulse = 120
+        title_track_seen = False
+        pulse_start = True
         while True:
             state = await page.evaluate(STATE)
             run, result = state.pop('run'), state.pop('result')
+            vblank, track, trial = state.pop('vblank'), state.pop('track'), state.pop('trial')
+            if self.ready_at is None:
+                if track == 7 and not title_track_seen:
+                    title_track_seen = True
+                    next_pulse = vblank + 390  # Keep the first Kusneman title chant.
+                if state['active'] and state['level'] == '1-1' and trial == 0:
+                    await page.evaluate('Module._psx_web_set_input_override(0xffff, 1)')
+                    self.page = page
+                    self.ready_at = monotonic()
+                    await self.ws.send_json({'type': 'ready'})
+                elif trial < 0 and not state['active'] and vblank >= next_pulse:
+                    # The same guest callback owns the title animation and the menu.
+                    # Start advances the title; Circle selects the campaign. Never steer the run.
+                    await page.evaluate('(word) => Module._psx_web_set_input_override(word, 12)',
+                                        0xfff7 if pulse_start else 0xdfff)
+                    pulse_start = not pulse_start
+                    next_pulse = vblank + 65
             await self.ws.send_json({'type': 'state', **state})
             if (self.rank_confirmed_clears and run and run_serial != run[0]
                     and run[1:] == [BOARD['level'], BOARD['route'], BOARD['ruleset']]):

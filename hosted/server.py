@@ -115,14 +115,23 @@ class Arcade:
 
             async def inputs():
                 recent = deque(maxlen=60)
+                last_input = monotonic()
+                boot_deadline = last_input + 360
                 while True:
-                    async with asyncio.timeout(180):
-                        msg = await ws.receive()
+                    deadline = max(last_input, game.ready_at) + 180 if game.ready_at else boot_deadline
+                    if monotonic() >= deadline:
+                        raise TimeoutError()
+                    try:
+                        async with asyncio.timeout(min(5, deadline - monotonic())):
+                            msg = await ws.receive()
+                    except TimeoutError:
+                        continue
                     if msg.type in (WSMsgType.CLOSE, WSMsgType.CLOSING, WSMsgType.CLOSED, WSMsgType.ERROR):
                         return
                     if len(recent) == recent.maxlen and monotonic() - recent[0] < 1:
                         raise BadInput()
-                    recent.append(monotonic())
+                    last_input = monotonic()
+                    recent.append(last_input)
                     await game.keys(codes(fields(msg, 'keys')))
 
             tasks = [asyncio.create_task(stream()), asyncio.create_task(inputs())]
