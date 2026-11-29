@@ -21,7 +21,7 @@ async function refreshBoard() {
   try {
     const response = await fetch('/api/hosted/board', { cache: 'no-store' });
     if (!response.ok) throw new Error();
-    const { entries } = await response.json();
+    const { entries, acceptingRuns } = await response.json();
     if (request !== boardRequest) return;
     const rows = entries.map(({ name, ticks }) => {
       const row = document.createElement('li');
@@ -33,7 +33,7 @@ async function refreshBoard() {
       return row;
     });
     byId('scores').replaceChildren(...rows);
-    byId('board-note').textContent = rows.length ? '' : 'Todavía no hay tiempos. ¡Marcá el primero!';
+    byId('board-note').textContent = acceptingRuns ? (rows.length ? '' : 'Todavía no hay tiempos. ¡Marcá el primero!') : 'Por ahora las partidas son de práctica. No se anotan tiempos.';
   } catch {
     if (request === boardRequest) byId('board-note').textContent = 'No se pudo actualizar la tabla de amigos.';
   }
