@@ -58,11 +58,17 @@ class RequestError extends Error {
   }
 }
 
+function requireRankedLevel(level) {
+  if (level === '1-1')
+    throw new RequestError('Scene 1-1 is read-only. Existing times remain visible.', 403);
+}
+
 async function startRun(request, db) {
   const input = await readJson(request);
   const board = cleanBoard(input);
   const playerId = cleanPlayerId(input.playerId);
   if (!board || !playerId) return json({ error: 'Invalid run settings.' }, 400);
+  requireRankedLevel(board.level);
 
   const now = Date.now();
   const recent = await db.prepare(
@@ -149,6 +155,7 @@ async function submitRun(request, db) {
   ).bind(token, playerId).first();
   if (!issued || issued.used_at || Number(issued.expires_at) < Date.now())
     return json({ error: 'This run ticket expired or was already used.' }, 409);
+  requireRankedLevel(issued.level);
   if ((flags & 2) !== 0 ? issued.ruleset !== 'assisted' : issued.ruleset === 'assisted')
     return json({ error: 'The run settings do not match this board.' }, 400);
 
@@ -220,6 +227,7 @@ async function recoverPersonalBests(request, db) {
   if (!playerId || !name || !entries)
     return json({ error: 'Invalid saved times.' }, 400);
 
+  for (const entry of entries) requireRankedLevel(entry.level);
   const recoveryId = crypto.randomUUID();
   const statements = [
     db.prepare(

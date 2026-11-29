@@ -2,13 +2,14 @@
 """Exercise the local leaderboard on loopback. Never accepts a live URL or database."""
 
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from http.client import HTTPConnection
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlencode, urlsplit
 import json
 import os
+import sqlite3
 import stat
 import subprocess
 import sys
@@ -19,7 +20,7 @@ from playwright.sync_api import sync_playwright
 
 
 SERVER = Path(__file__).resolve().parents[1] / 'web/serve.py'
-BOARD = {'level': '1-1', 'route': 'campaign', 'ruleset': 'enhanced'}
+BOARD = {'level': '1-2', 'route': 'campaign', 'ruleset': 'enhanced'}
 QUERY = '/api/leaderboard?' + urlencode(BOARD)
 EMPTY = {'entries': [], 'playerRank': None, 'playerBest': None}
 
@@ -97,13 +98,38 @@ class FriendsBoard(unittest.TestCase):
                                  [200, {'entries': ranking, 'playerBest': best, 'playerRank': rank}])
             self.assertEqual(fetch(alice, QUERY.replace('campaign', 'practice')), [200, EMPTY])
             self.assertEqual(fetch(alice, QUERY.replace('enhanced', 'assisted')), [200, EMPTY])
-            self.assertEqual(fetch(alice, QUERY.replace('1-1', '1-2')), [200, EMPTY])
+            self.assertEqual(fetch(alice, QUERY.replace('1-2', '1-3')), [200, EMPTY])
             browser.close()
         with serve(self.root) as restarted:
             status, data = http(restarted, QUERY)
             self.assertEqual((status, json.loads(data)), (200, {'entries': ranking, 'playerRank': None, 'playerBest': None}))
             db = self.root / 'state/kusneman/leaderboard.sqlite3'
             self.assertEqual(stat.S_IMODE(db.stat().st_mode), 0o600)
+
+    def test_scene_one_is_read_only_even_with_an_outstanding_ticket(self):
+        db = self.root / 'before-quarantine.sqlite3'
+        player, ticket = str(uuid.uuid4()), str(uuid.uuid4())
+        scene = dict(BOARD, level='1-1')
+        with serve(self.root, '--leaderboard-db', str(db)) as origin:
+            with closing(sqlite3.connect(db)) as seed, seed:
+                seed.execute('INSERT INTO leaderboard_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                             (player, 'Early clear', '1-1', 'campaign', 'enhanced', 900, 0, 'old', 100))
+                seed.execute('INSERT INTO leaderboard_tokens VALUES (?, ?, ?, ?, ?, ?, ?, NULL)',
+                             (ticket, player, '1-1', 'campaign', 'enhanced', 100, 4_102_444_800_000))
+            before = db.read_bytes()
+            headers = {'Origin': origin, 'Content-Type': 'application/json'}
+            writes = [('/api/runs/start', dict(scene, playerId=player), 403),
+                      ('/api/runs', dict(token=ticket, playerId=player, name='Early clear', ticks=120, build='old'), 403),
+                      ('/api/recovery', dict(playerId=player, name='Early clear',
+                                             entries=[dict(scene, ticks=120, achievedAt=1784874189000)]), 410)]
+            for path, body, expected in writes:
+                with self.subTest(path=path):
+                    self.assertEqual(http(origin, path, json.dumps(body), headers)[0], expected)
+                    self.assertEqual(db.read_bytes(), before)
+            status, data = http(origin, '/api/leaderboard?' + urlencode(dict(scene, playerId=player)))
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(data), {'entries': [{'name': 'Early clear', 'ticks': 900, 'recovered': False}],
+                                                'playerBest': 900, 'playerRank': 1})
 
     def test_top_ten_ties_and_unlisted_personal_rank(self):
         with serve(self.root) as origin:

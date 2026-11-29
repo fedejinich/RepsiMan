@@ -143,6 +143,10 @@ that run. A slower time does not replace the player's best. Ticks come from
 the browser, not from an independent replay verifier. Use the board with
 people you trust.
 
+Scene 1-1 is read-only on the local server and on Pages. Previous scores keep
+their ranks. Unused tickets for that scene cannot submit a score. Pages also
+rejects a recovery batch containing 1-1 without importing any of its entries.
+
 By default the server stores `kusneman/leaderboard.sqlite3` under
 `$XDG_STATE_HOME`, or under `~/.local/state` if unset. Keep that file across
 rebuilds and restarts. Use `--leaderboard-db /private/path/ranking.sqlite3`

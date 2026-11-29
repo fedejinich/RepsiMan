@@ -39,8 +39,14 @@ def player_id(fields):
     return player
 
 
+def require_ranked_level(level):
+    if level == '1-1':
+        raise RequestError(403, 'Scene 1-1 is read-only. Existing times remain visible.')
+
+
 def start(db, fields):
     settings, player = board(fields), player_id(fields)
+    require_ranked_level(settings[0])
     db.execute('BEGIN IMMEDIATE')
     now = time.time_ns() // 1_000_000
     db.execute('DELETE FROM leaderboard_tokens WHERE expires_at < ?', (now,))
@@ -78,6 +84,7 @@ def finish(db, fields):
                           (token, player, now)).fetchone()
     if not settings:
         raise RequestError(409, 'This run ticket expired or was already used.')
+    require_ranked_level(settings[0])
     if (flags == 2) != (settings[2] == 'assisted'):
         raise RequestError(400, 'The run settings do not match this board.')
     db.execute('UPDATE leaderboard_tokens SET used_at = ? WHERE token = ?', (now, token))
