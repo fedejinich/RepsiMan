@@ -33,7 +33,9 @@ private/verify-venv/bin/python -m pip install playwright==1.65.2
 private/verify-venv/bin/python scripts/verify-local-boot.py "$HOME/Downloads/Pepsiman (Spanish Patched)"
 ```
 
-The check selects the local disc, dismisses the prologue, drives the game with keyboard input, and waits for the first scene's clock to advance. Screenshots and guest-state samples go to the printed `private/evidence/` subdirectory. Inspect the two level screenshots to confirm the runner and HUD are visible. The stage number alone is not proof: the runtime also reports 1-1 before play begins.
+For a trusted HTTPS instance, add `--url https://your-tailnet-host.example/path/`. Only run this against your own build: the page receives read access to the selected disc. The default remains `http://127.0.0.1:18762/`.
+
+The check loads the visible CUE and the eight BIN files named in it. It ignores macOS `._` metadata. It records the browser's selection in `manifest.json`, dismisses the prologue, drives the game with keyboard input, and waits for the first scene's clock to advance. Screenshots and guest-state samples go to the printed `private/evidence/` subdirectory. Inspect the two level screenshots to confirm the runner and HUD are visible. The stage number alone is not proof: the runtime also reports 1-1 before play begins.
 
 ## Integrate a new build locally
 
