@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4efe1">
+  <title>Kusneman | Correo arcade</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="client.js"></script>
+</head>
+<body>
+  <header><div class="brand"><b aria-hidden="true">K↗</b> Correo arcade</div><span class="folio">Circuito de amigos</span></header>
+  <main>
+    <section id="lobby" aria-labelledby="heading">
+      <div class="poster">
+        <div class="eyebrow">Envío especial / Nº 001</div>
+        <h1 id="heading">Kusneman<span>.</span></h1>
+        <p>Salí a correr. ¿Le ganás al tiempo de tus amigos?</p>
+        <svg class="parcel" viewBox="0 0 170 126" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"><path d="m55 48 54-24 49 20-54 26z" fill="#f1ba48"/><path d="m55 48 49 22-5 40-48-24z" fill="#e0a031"/><path d="m104 70 54-26-6 41-53 25z" fill="#fff0bf"/><path d="m83 36 48 21-2 17-10 5 2-17-49-21z" fill="#f15b40"/><path d="m18 54 26-1M4 68l35-1m-16 16 17-1m67 11 18-8"/></svg>
+      </div>
+      <form id="entry"><label for="nickname">Tu apodo de fantasía</label><div class="row"><input id="nickname" name="nickname" required maxlength="20" autocomplete="off" placeholder="Ej. Rayo de Boedo" aria-describedby="name-hint"><button class="primary">Jugar <span aria-hidden="true">↗</span></button></div><small id="name-hint">De 1 a 20 caracteres. Así vas a aparecer en la tabla.</small></form>
+    </section>
+    <section id="game" hidden aria-label="Partida de Kusneman"><div class="gamebar"><b>Kusneman / En juego</b><button id="end">Terminar sesión</button></div><canvas id="screen" width="640" height="480" tabindex="0" aria-label="Pantalla de la partida de Kusneman"></canvas><div class="hud"><strong id="hint"></strong><span id="clock"></span></div>
+      <div class="controls" aria-label="Controles de la partida"><div class="pad"><button data-key="ArrowUp" aria-label="Arriba">↑</button><button data-key="ArrowLeft" aria-label="Izquierda">←</button><button data-key="ArrowDown" aria-label="Abajo">↓</button><button data-key="ArrowRight" aria-label="Derecha">→</button></div><div class="actions"><button data-key="Enter">Enter</button><button data-key="KeyS">S</button><button data-key="KeyX">X</button><button data-key="KeyZ">Z</button></div></div>
+      <small>Usá el teclado o tocá los botones.</small>
+    </section>
+    <p id="notice" role="status"></p>
+    <section class="board" aria-labelledby="board-title"><div class="eyebrow">Registro de llegadas</div><h2 id="board-title">Tabla de amigos</h2><div class="board-head"><span>Puesto / Apodo</span><span>Tiempo</span></div><ol id="scores"></ol><p id="board-note" role="status">Buscando los tiempos…</p></section>
+  </main>
+  <footer><span>Correo arcade</span><span>Fin del recorrido ◼</span></footer>
+</body>
+</html>
