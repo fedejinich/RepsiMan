@@ -1088,6 +1088,13 @@
     </section>
   </section>
 </main>
+<dialog class="controls-dialog" id="kusneman-prologue" aria-labelledby="kusneman-title" lang="es-AR">
+  <p class="section-label">Primer reparto</p>
+  <h2 id="kusneman-title">Kusneman</h2>
+  <p>A Kusne el jefe le rompía tanto las pelotas que un día renunció. Pero había que darle de comer a la familia.</p>
+  <p>Así que se calzó la mochila de Rappi y salió a repartir. ¿En bici? No. <strong>Corriendo.</strong></p>
+  <form method="dialog"><button class="action-button" autofocus>Salir a repartir</button></form>
+</dialog>
 <dialog class="controls-dialog" id="controls-dialog" aria-labelledby="controls-title">
   <div class="controls-content">
     <div class="controls-heading">
@@ -3488,6 +3495,10 @@
       }
       started = true;
       updateStart();
+      const prologue = document.getElementById('kusneman-prologue');
+      const dismissed = new Promise(resolve => prologue.addEventListener('close', resolve, { once: true }));
+      prologue.showModal();
+      await dismissed;
       setRunning(true);
       Module.FS.mkdirTree('/saves');
       await progressReady;
