@@ -1,0 +1,26 @@
+{
+  "name": "kusneman-first-delivery",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "private": "node scripts/serve.mjs --private",
+    "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.ts",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@babylonjs/core": "9.38.0",
+    "@babylonjs/loaders": "9.38.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}
