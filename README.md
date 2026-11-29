@@ -54,8 +54,9 @@ cmake --build psxrecomp/recompiler/build
 psxrecomp/recompiler/build/psxrecomp-game --config game.toml
 ```
 
-The exact extraction workflow is not automated yet; the public browser build
-instead asks each player for their own disc files locally.
+For a read-only extraction and a complete local browser build from a raw data
+track, follow [Build and run from a local disc](web/local-disc-build.md).
+The browser asks each player for their own disc files locally.
 
 ## Developer-only native reference build
 
