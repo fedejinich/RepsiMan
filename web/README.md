@@ -126,8 +126,10 @@ signal.
 ## Time trial development
 
 The scene timer counts emulated PlayStation VBLANKs, so host slowdown does not
-change a result. Per-scene personal bests are always stored in the browser's
-local storage. Players can optionally load community rankings and submit
+change a result. Stage 1-1 has no delivery receipt, personal best, or ranking:
+the pinned runtime can signal a clear after the last life is lost. Its older
+Stage 1-1 times stay on disk but are not displayed or submitted for recovery.
+Other scenes store eligible personal bests in the browser's local storage. Players can optionally load community rankings and submit
 eligible clears. The production package routes only `/api/*` through a Pages
 Function backed by D1; HTML, WebAssembly, JavaScript, images, and other game
 assets remain static Pages requests.
