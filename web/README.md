@@ -107,9 +107,10 @@ emcmake cmake -S . -B build-web -G Ninja \
 cmake --build build-web -j4
 ```
 
-Then open the page with `?preloaded-test-assets`. This produces a roughly
-207 MiB `.data` file containing copyrighted game assets. Never distribute it; switch
-the option back off before making a package.
+This private test build uses `?preloaded-test-assets` and a roughly 207 MiB
+`.data` file containing copyrighted game assets. The friends server does not
+serve `.data` files. Use the local file picker with `web/serve.py` and turn
+preloading off before making a package.
 
 Append `&mute-test-audio` to a private test URL to force SDL's dummy audio
 driver. Use this for automated capture and regression work that must remain
@@ -131,20 +132,45 @@ eligible clears. The production package routes only `/api/*` through a Pages
 Function backed by D1; HTML, WebAssembly, JavaScript, images, and other game
 assets remain static Pages requests.
 
+### Share a local friends board
+
+Friends who open the same `web/serve.py` instance share one SQLite leaderboard.
+Each scene, route, and ruleset has its own top ten. The server starts with no
+scores. A player must submit an eligible result with a single-use ticket from
+that run. A slower time does not replace the player's best. Ticks come from
+the browser, not from an independent replay verifier. Use the board with
+people you trust.
+
+By default the server stores `kusneman/leaderboard.sqlite3` under
+`$XDG_STATE_HOME`, or under `~/.local/state` if unset. Keep that file across
+rebuilds and restarts. Use `--leaderboard-db /private/path/ranking.sqlite3`
+to choose a different file outside `--dir`. Behind an HTTPS reverse proxy,
+set `--public-origin https://your-games-host.example` to the exact origin
+players open, without a path or trailing slash. Without a proxy the server
+checks the browser's origin against the request host and its own scheme.
+
+To test without submitting to your real board, run the following command
+with the [browser verification environment](local-disc-build.md#verify-the-first-scene).
+It starts local servers with temporary databases and two separate Chrome profiles.
+
+```sh
+private/verify-venv/bin/python scripts/test-friends-board.py -v
+```
+
 ## Test from another device on the LAN
 
-The server can expose only the local Pepsiman CUE/BIN files behind a
-random URL token. Because the runtime uses browser threads, a phone must trust
-the HTTPS certificate; plain `http://<mac-ip>` is insufficient.
+Choose the disc files on each device. The server does not serve a disc,
+a private preload bundle, or a directory listing. Old commands that pass
+`--assets-dir` or `--token` still start the server but no longer share files.
+Browser threads require HTTPS. Install a trusted certificate on the device.
 
 ```sh
 python3 web/serve.py --host 0.0.0.0 --port 8443 \
-  --assets-dir . --cert web/certs/server.crt --key web/certs/server.key
+  --dir dist-web --cert web/certs/server.crt --key web/certs/server.key
 ```
 
-Open the printed tokenized URL on the phone. This mode does not bundle assets
-into the build, but it transfers the complete disc from the Mac for each page
-load. Keep it on a trusted private network and stop the server after testing.
+Open `https://<mac-ip>:8443/` on the phone. Keep the server on a trusted
+private network and stop it after testing.
 
 ## Current MVP limitations
 
