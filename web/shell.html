@@ -2051,8 +2051,10 @@
     document.getElementById('run-result-note').textContent = result.eligible
       ? 'Timed in emulated PlayStation frames, so host stutter does not change the result.'
       : 'This attempt used pause. Its time is shown, but it is not saved or submitted.';
-    document.getElementById('run-result-continue').textContent =
-      result.route === 'practice' ? 'Choose scene' : 'Continue';
+    const delivered = result.level === '1-1';
+    document.getElementById('run-result-title').textContent = delivered ? 'Pedido entregado' : 'Scene complete';
+    document.getElementById('run-result-continue').textContent = delivered
+      ? 'Terminar reparto' : result.route === 'practice' ? 'Choose scene' : 'Continue';
     renderLeaderboardEntries();
     runResult.hidden = false;
     runResult.querySelector('#run-result-continue').focus();
@@ -2109,6 +2111,10 @@
   function continueAfterTimeTrial() {
     const result = visibleRunResult;
     if (!result) return;
+    if (result.level === '1-1') {
+      window.location.reload();
+      return;
+    }
     hideTimeTrialResult();
     if (result.route === 'practice' && atFreePlaySelector) {
       openLevelSelect();
