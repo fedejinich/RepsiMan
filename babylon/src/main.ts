@@ -76,6 +76,7 @@ async function boot() {
     opening({
       privateMode,
       active: () => view === 'intro',
+      onGesture: () => sound.unlock(),
       onStart: () => {
         show('menu');
         menu.open();

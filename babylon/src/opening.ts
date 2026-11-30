@@ -17,10 +17,12 @@ type Phase = 'ready' | 'film' | 'approach' | 'title';
 export async function opening({
   privateMode,
   active,
+  onGesture,
   onStart,
 }: {
   privateMode: boolean;
   active: () => boolean;
+  onGesture: () => void;
   onStart: () => void;
 }) {
   const frame = node('title-frame', HTMLElement);
@@ -51,10 +53,10 @@ export async function opening({
     skip.hidden = next !== 'film' && next !== 'approach';
     hint.hidden = next !== 'ready';
   }
-  function holdTitle(focus = true) {
+  function holdTitle() {
     setPhase('title');
     performer.frame(3.2);
-    if (focus) start.focus({ preventScroll: true });
+    start.focus({ preventScroll: true });
   }
   const stop = () => {
     generation++;
@@ -109,8 +111,10 @@ export async function opening({
     else if (phase === 'approach') holdTitle();
   };
   const activate = () => {
-    if (phase === 'ready') playFilm(privateMode);
-    else if (phase === 'title') onStart();
+    if (phase === 'ready') {
+      onGesture();
+      playFilm(privateMode);
+    } else if (phase === 'title') onStart();
     else skipIntro();
   };
   start.onclick = activate;
