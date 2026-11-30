@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 
-export async function drivePhoneRace({ client, host, orientation, artifacts }) {
-  await client.getByRole('button', { name: 'Reintentar' }).tap();
+export async function drivePhoneRace({ client, host, orientation, artifacts, tap }) {
+  assert(await client.locator('#action').isHidden(), 'The receipt already provides the retry button');
+  await tap('#retry');
   const jump = client.getByRole('button', { name: 'Saltar', exact: true });
   await jump.waitFor();
   const right = client.getByRole('button', { name: 'Derecha' });

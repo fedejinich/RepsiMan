@@ -212,7 +212,7 @@ try {
   assert(stats.codecs.includes('audio/opus') && stats.frames > 0 && stats.samples > 0);
   console.log('Negotiated transport:', JSON.stringify(stats));
   for (const orientation of ['portrait', 'landscape'])
-    await drivePhoneRace({ client, host, orientation, artifacts });
+    await drivePhoneRace({ client, host, orientation, artifacts, tap });
   assert.deepEqual(
     [...routes].sort(),
     ['/', '/client.js', '/style.css'].map((p) => config.origin + p).sort(),

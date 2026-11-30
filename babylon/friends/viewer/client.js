@@ -10,7 +10,7 @@ const modes = new Map([
   ['skip', ['Saltar intro', 'Escape']],
   ['menu', ['Elegir', 'Enter']],
   ['race', ['Saltar', 'Space']],
-  ['result', ['Reintentar', 'Enter']],
+  ['result', null],
 ]);
 
 function cleanAddress() {
@@ -178,10 +178,9 @@ function connect() {
   let mode = 'start';
   let autoSound = true;
   function showControls() {
-    const [label, code] = modes.get(mode);
-    action.textContent = label;
-    action.dataset.code = code;
-    action.hidden = false;
+    const binding = modes.get(mode);
+    action.hidden = !binding;
+    if (binding) [action.textContent, action.dataset.code] = binding;
     directions.hidden = mode !== 'race' && mode !== 'menu';
   }
   const deadline = setTimeout(() => end('La partida no respondió a tiempo.'), 60000);
