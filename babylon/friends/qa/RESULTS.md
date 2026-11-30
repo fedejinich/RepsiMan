@@ -9,13 +9,9 @@ The pilot runs the single Babylon edition from `c10a010`. No game code or media 
 - The operator independently tested the actual `8452` staging route in guest Chrome. They reported decoded opening audio (peak 0.57), menus, the textured race, and a successful right dodge. Both selected candidates were relay candidates. They observed no lost packets and only the three viewer HTTP resources in that run. This was not a physical remote-device test.
 - On this Mac, a bind-only probe succeeded on the host's own Tailscale IPv4 address. Starting with an unavailable address (`EADDRNOTAVAIL`) or an occupied media port (`EADDRINUSE`) failed explicitly. Neither test establishes direct peer reachability. Loopback plus the explicit TCP Serve forward avoids relying on direct interface delivery.
 
-## Invitation recovery
+## Plain root admission
 
-On the original pilot build (`50b3ca6`), the iPhone user reported **Invitación inválida.** The coordinator used the same current invitation successfully in Chrome with the host process unchanged. That specific error is a rejected join secret, before seat identity verification or WebRTC. A missing fragment takes a different path. The actual iPhone string was not collected, so what changed it is unknown.
-
-An isolated Chrome session reproduced the exact error with an encoded trailing space. Retry sent the same rejected value. Reopening the corrected fragment in the same document did not rerun the viewer. A nonpersistent macOS `WKWebView` independently reproduced the URL semantics: `%20` decoded to a space, `replaceState` removed the fragment, and same-document navigation emitted `hashchange` without reloading the startup script. Neither test proves that iOS sharing appended a space.
-
-`node qa/invite.mjs` exercises recovery with a disposable invitation and the real admission check. Missing, malformed, and wrong-room paste inputs do not open a socket. A wrong but well-formed secret is rejected by the server. Pasting the original link or reopening it in the same document reaches the occupied-seat response, which requires a matching secret. The clean URL itself does not preserve authorization. No movie, throughput test, or live route is needed for this check.
+On loopback, `npm run e2e` opens `/` in a guest browser, plays the game, and navigates away to release the seat. A second browser opens an old fragment URL, sees a clean root and an occupied seat, then retries. `npm test` exercises the production WebSocket admission path with controlled Serve headers and identity lookup responses. Matching untagged identities receive an offer without first sending an application message. Missing, disallowed, tagged, or mismatched identities cannot start the game. A separate loopback WebSocket check used the real local `tailscale whois` with synthetic Serve headers: the matching login received the offer and a mismatched login was denied before launch. The prior staging and shaped results describe media delivery, not a deployment of this admission change.
 
 ## Simulated link
 

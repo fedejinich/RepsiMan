@@ -1,9 +1,7 @@
 import { spawn } from 'node:child_process';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
@@ -12,14 +10,10 @@ import { answerSdp, inputMessage } from './protocol.mjs';
 import { allowsRequest, checkMediaBind, settings, verifiedSeat } from './settings.mjs';
 
 const relay = fileURLToPath(new URL('node_modules/.bin/friends-turn', import.meta.url));
-const randomSecret = () => randomBytes(32).toString('base64url');
-const sameSecret = (text, secret) =>
-  typeof text === 'string' &&
-  Buffer.byteLength(text) === secret.length &&
-  timingSafeEqual(Buffer.from(text), Buffer.from(secret));
+const maxConnections = 12;
 
 async function withRelay(config, signal, onExit, run) {
-  const password = randomSecret();
+  const password = randomBytes(32).toString('base64url');
   const address = `${config.mediaIP}:${config.mediaPort}`;
   const child = spawn(relay, ['-listen', address], {
     env: { FRIENDS_TURN_PASSWORD: password },
@@ -49,9 +43,8 @@ async function withRelay(config, signal, onExit, run) {
   }
 }
 
-export async function start(config, launch = openGame) {
+export async function start(config, launch = openGame, lookup) {
   await checkMediaBind(config);
-  const token = randomSecret();
   const files = new Map();
   for (const [route, name, mime] of [
     ['/', 'index.html', 'text/html'],
@@ -86,26 +79,28 @@ export async function start(config, launch = openGame) {
   });
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 36 * 1024, perMessageDeflate: false });
   let occupied = null,
-    starts = [];
+    starts = [],
+    verifying = 0;
   server.on('upgrade', (req, socket, head) => {
     if (
       !allowed(req) ||
       req.headers.origin !== config.origin ||
       req.url !== '/seat' ||
-      sockets.clients.size >= 12
+      sockets.clients.size >= maxConnections ||
+      verifying >= maxConnections
     ) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
     }
     sockets.handleUpgrade(req, socket, head, (ws) => sockets.emit('connection', ws, req));
   });
-  sockets.on('connection', (ws, req) => {
+  sockets.on('connection', async (ws, req) => {
     const controller = new AbortController();
     const { signal } = controller;
     const send = (data) => {
       if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data));
     };
-    let state = 'join',
+    let state = 'boot',
       game,
       queue = Promise.resolve(),
       pending = 0,
@@ -131,9 +126,9 @@ export async function start(config, launch = openGame) {
       clearInterval(heartbeat);
       controller.abort();
     });
-    function fail(message, code) {
+    function fail(message) {
       if (signal.aborted) return;
-      send({ type: 'error', message, code });
+      send({ type: 'error', message });
       controller.abort();
       ws.close(1000);
     }
@@ -172,38 +167,11 @@ export async function start(config, launch = openGame) {
         occupied = null;
       }
     }
-    ws.on('message', async (data, binary) => {
+    ws.on('message', (data, binary) => {
       if (signal.aborted) return;
       try {
         if (binary) throw Error();
         const msg = JSON.parse(data.toString());
-        if (state === 'join') {
-          if (msg?.type !== 'join' || !sameSecret(msg.token, token)) {
-            fail('Invitación inválida.', 'invite-mismatch');
-            return;
-          }
-          state = 'verifying';
-          if (!(await verifiedSeat(config, req))) {
-            fail('No se pudo verificar tu identidad de Tailscale.');
-            return;
-          }
-          if (signal.aborted) return;
-          clearTimeout(timer);
-          if (occupied) {
-            fail('La consola está ocupada. Probá en un rato.');
-            return;
-          }
-          const now = Date.now();
-          starts = starts.filter((time) => now - time < 60000);
-          if (starts.length >= 8) {
-            fail('Muchas partidas seguidas. Probá en un minuto.');
-            return;
-          }
-          starts.push(now);
-          state = 'boot';
-          occupied = session();
-          return;
-        }
         if (state === 'answer') {
           const sdp = answerSdp(msg);
           state = 'connecting';
@@ -235,11 +203,34 @@ export async function start(config, launch = openGame) {
         fail('Entrada de consola inválida.');
       }
     });
+    verifying++;
+    try {
+      if (!(await verifiedSeat(config, req, lookup))) {
+        fail('No se pudo verificar tu identidad de Tailscale.');
+        return;
+      }
+    } finally {
+      verifying--;
+      clearTimeout(timer);
+    }
+    if (signal.aborted || ws.readyState !== WebSocket.OPEN) return;
+    if (occupied) {
+      fail('La consola está ocupada. Probá en un rato.');
+      return;
+    }
+    const now = Date.now();
+    starts = starts.filter((time) => now - time < 60000);
+    if (starts.length >= 8) {
+      fail('Muchas partidas seguidas. Probá en un minuto.');
+      return;
+    }
+    starts.push(now);
+    occupied = session();
   });
   server.listen(config.webPort, '127.0.0.1');
   await once(server, 'listening');
   return {
-    invite: `${config.origin}/#invite=${token}`,
+    url: `${config.origin}/`,
     async close() {
       const done = once(server, 'close');
       server.close();
@@ -254,16 +245,7 @@ export async function start(config, launch = openGame) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const config = settings();
   const service = await start(config);
-  const directory = await mkdtemp(join(tmpdir(), 'kusneman-invite-'));
-  const file = join(directory, 'invitation.txt');
-  try {
-    await writeFile(file, service.invite, { mode: 0o600, flag: 'wx' });
-  } catch (error) {
-    await service.close();
-    await rm(directory, { recursive: true, force: true });
-    throw error;
-  }
-  console.log(`Private invitation file: ${file}`);
+  console.log(service.url);
   if (config.origin.startsWith('https:')) {
     console.log(
       `Serve is not changed. Expected HTTPS proxy to http://127.0.0.1:${config.webPort}, tailnet media TCP ${config.mediaPort}.`,
@@ -275,7 +257,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const stop = () => {
     if (!stopping) {
       stopping = true;
-      void service.close().finally(() => rm(directory, { recursive: true, force: true }));
+      void service.close();
     }
   };
   process.on('SIGINT', stop);

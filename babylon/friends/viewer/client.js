@@ -3,47 +3,9 @@ const panel = document.querySelector('#panel');
 const status = document.querySelector('#status');
 const retry = document.querySelector('#retry');
 const sound = document.querySelector('#sound');
-const invitation = document.querySelector('#invitation');
-const linkField = document.querySelector('#original-link');
-let token, disconnect;
 
-const trimPadding = (text) => text.replace(/^[ \t\r\n\u00a0]+|[ \t\r\n\u00a0]+$/g, '');
-function inviteToken(fragment) {
-  if (!fragment.startsWith('#invite=') || fragment.length > 2048) return null;
-  try {
-    const value = trimPadding(decodeURIComponent(fragment.slice('#invite='.length)));
-    return /^[A-Za-z0-9_-]{43}$/.test(value) ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-function requestLink(message) {
-  token = undefined;
-  linkField.value = '';
-  panel.hidden = false;
-  retry.hidden = sound.hidden = true;
-  status.textContent = message;
-  invitation.hidden = false;
-}
-
-function useFragment(fragment) {
-  const next = inviteToken(fragment);
-  if (!next) {
-    if (!disconnect)
-      requestLink(fragment ? 'El enlace está incompleto o tiene caracteres de más.' : 'Falta la invitación.');
-    return;
-  }
-  if (disconnect && next === token) return;
-  disconnect?.('Cambiando de invitación…');
-  token = next;
-  connect();
-}
-
-function readAddress() {
-  const fragment = location.hash;
-  if (fragment) history.replaceState(null, '', location.pathname + location.search);
-  useFragment(fragment);
+function cleanAddress() {
+  history.replaceState(null, '', '/');
 }
 
 const codes = new Set([
@@ -156,9 +118,8 @@ function connect() {
   retry.hidden = true;
   sound.hidden = true;
   status.textContent = 'Buscando tu partida…';
-  invitation.hidden = true;
   if (!window.RTCPeerConnection) {
-    status.textContent = 'Abrí la invitación en un navegador compatible con WebRTC.';
+    status.textContent = 'Abrí la sala en un navegador compatible con WebRTC.';
     return;
   }
   const session = new AbortController();
@@ -171,7 +132,6 @@ function connect() {
   function end(message) {
     if (signal.aborted) return;
     session.abort();
-    disconnect = undefined;
     clearTimeout(deadline);
     ws.close();
     pc?.close();
@@ -182,7 +142,6 @@ function connect() {
     sound.hidden = true;
     status.textContent = message;
   }
-  disconnect = end;
   function send(message) {
     if (ws.readyState !== WebSocket.OPEN || signal.aborted) return;
     if (ws.bufferedAmount > 32768) {
@@ -191,7 +150,6 @@ function connect() {
     }
     ws.send(JSON.stringify(message));
   }
-  ws.addEventListener('open', () => send({ type: 'join', token }), { signal });
   ws.addEventListener('close', () => end('La sala se desconectó.'), { signal });
   ws.addEventListener('error', () => end('No se pudo conectar con la sala.'), { signal });
   window.addEventListener('pagehide', () => end('Saliste de la partida.'), { signal });
@@ -230,11 +188,6 @@ function connect() {
         const msg = JSON.parse(event.data);
         if (msg.type === 'error') {
           const message = String(msg.message || 'La sala no está disponible.');
-          if (msg.code === 'invite-mismatch') {
-            end(message);
-            requestLink('La sala no reconoce esta invitación.');
-            return;
-          }
           end(
             /busy|occupied|ocupad/i.test(message)
               ? 'Hay alguien jugando. Volvé a intentar en un rato.'
@@ -300,17 +253,7 @@ function connect() {
   );
 }
 
-invitation.addEventListener('submit', (event) => {
-  event.preventDefault();
-  const link = trimPadding(linkField.value);
-  linkField.value = '';
-  const prefix = location.origin + '/';
-  if (!link.startsWith(prefix + '#invite=')) {
-    requestLink('Necesitás el enlace de esta sala, incluido #invite=.');
-    return;
-  }
-  useFragment(link.slice(prefix.length));
-});
-window.addEventListener('hashchange', readAddress);
+window.addEventListener('hashchange', cleanAddress);
 retry.addEventListener('click', connect);
-readAddress();
+cleanAddress();
+connect();

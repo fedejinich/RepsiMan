@@ -86,25 +86,6 @@ button {
   cursor: pointer;
   flex-shrink: 0;
 }
-#invitation {
-  display: grid;
-  gap: 0.55rem;
-  width: min(100%, 25rem);
-  margin: 0.6rem auto 0;
-  text-align: left;
-}
-#invitation label {
-  font-size: 0.9rem;
-}
-#original-link {
-  width: 100%;
-  font:
-    1rem system-ui,
-    sans-serif;
-  padding: 0.45rem;
-  resize: none;
-  -webkit-text-security: disc;
-}
 #retry {
   margin-top: 0.7rem;
 }

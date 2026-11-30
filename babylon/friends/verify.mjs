@@ -53,7 +53,8 @@ try {
     if (url.protocol.startsWith('http')) routes.add(url.origin + url.pathname);
   });
   client.on('pageerror', (error) => console.error('Viewer:', error.message));
-  await client.goto(service.invite);
+  assert.equal(service.url, config.origin + '/');
+  await client.goto(service.url);
   try {
     await client.waitForFunction(
       () => document.querySelector('video').videoWidth > 0 && document.querySelector('#panel').hidden,
@@ -65,10 +66,11 @@ try {
   }
   assert.equal(host.url(), `http://127.0.0.1:${gamePort}/?art=original`);
   assert.equal(new URL(client.url()).hash, '');
+  assert.equal(await client.locator('form').count(), 0);
   const other = await browser.newPage();
-  await other.goto(service.invite);
+  await other.goto(service.url + '#invite=obsolete');
   await other.getByText(/alguien jugando/).waitFor();
-  await other.close();
+  assert.equal(other.url(), service.url);
 
   async function pixelsMatch(label, threshold) {
     // Compare decoded pixels to the real tab compositor, not to the WebGL canvas.
@@ -219,18 +221,17 @@ try {
     [...routes].sort(),
     ['/', '/client.js', '/style.css'].map((p) => config.origin + p).sort(),
   );
-  await client.close();
-  const next = await browser.newPage();
-  await next.goto(service.invite);
+  await client.goto('about:blank');
+  await other.locator('#retry').click();
   const reconnectStart = Date.now();
   for (let i = 0; i < 65; i++) {
-    if (await next.locator('#panel').isHidden()) break;
-    if (await next.getByText(/alguien jugando/).isVisible()) await next.locator('#retry').click();
-    await next.waitForTimeout(400);
+    if (await other.locator('#panel').isHidden()) break;
+    if (await other.getByText(/alguien jugando/).isVisible()) await other.locator('#retry').click();
+    await other.waitForTimeout(400);
   }
   assert(
-    await next.locator('#panel').isHidden(),
-    'seat not reusable: ' + (await next.locator('#status').textContent()),
+    await other.locator('#panel').isHidden(),
+    'seat not reusable: ' + (await other.locator('#status').textContent()),
   );
   console.log(
     `Fresh decoded title after disconnect in ${((Date.now() - reconnectStart) / 1000).toFixed(1)}s`,

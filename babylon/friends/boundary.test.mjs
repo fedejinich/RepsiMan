@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { spawn } from 'node:child_process';
-import { readFile, stat } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { WebSocket } from 'ws';
 import { inputMessage, answerSdp } from './protocol.mjs';
@@ -11,35 +12,32 @@ import { settings } from './settings.mjs';
 
 const local = settings(['--port', '19182', '--media-port', '19183']);
 
-test('launcher hands off the exact link in a private file, never in stdout', async () => {
+test('launcher prints only the plain URL without creating handoff files', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'friends-cli-test-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
   const child = spawn(process.execPath, ['server.mjs', '--port', '19328', '--media-port', '19329'], {
     cwd: new URL('.', import.meta.url),
+    env: { ...process.env, TMPDIR: dir },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const closed = once(child, 'close');
-  let file;
+  let output = '';
+  child.stdout.on('data', (chunk) => {
+    output += chunk;
+  });
   try {
-    const [line] = await Promise.race([
+    await Promise.race([
       once(child.stdout, 'data'),
       closed.then(() => {
         throw Error('Test launcher exited early');
       }),
     ]);
-    const output = line.toString().trim();
-    assert(output.startsWith('Private invitation file: ') && !output.includes('#invite='));
-    file = output.slice('Private invitation file: '.length);
-    const contents = await readFile(file, 'utf8');
-    assert(
-      /^http:\/\/127\.0\.0\.1:19328\/#invite=[A-Za-z0-9_-]{43}$/.test(contents) &&
-        contents === contents.trim(),
-    );
-    assert.equal((await stat(file)).mode & 0o777, 0o600);
-    assert.equal((await stat(dirname(file))).mode & 0o777, 0o700);
+    assert.deepEqual(await readdir(dir), []);
   } finally {
     child.kill();
     await closed;
   }
-  await assert.rejects(stat(file), { code: 'ENOENT' });
+  assert.equal(output, 'http://127.0.0.1:19328/\n');
 });
 
 test('only game controls and private relay candidates cross the seat boundary', () => {
@@ -76,7 +74,7 @@ test('only game controls and private relay candidates cross the seat boundary', 
     assert.throws(() => answerSdp({ type: 'answer', sdp: bad }));
 });
 
-test('only viewer resources, configured hostname, same origin and valid invites are admitted', async (t) => {
+test('HTTP serves only viewer resources on the configured hostname', async (t) => {
   const service = await start(local);
   t.after(() => service.close());
   for (const path of ['/', '/client.js', '/style.css'])
@@ -92,25 +90,67 @@ test('only viewer resources, configured hostname, same origin and valid invites 
     assert.equal((await fetch(local.origin + path)).status, 404);
   assert.equal((await fetch(local.origin, { method: 'POST' })).status, 405);
   assert.equal((await fetch(local.origin.replace('127.0.0.1', 'localhost'))).status, 403);
-  const endpoint = local.origin.replace('http:', 'ws:') + '/seat';
-  const wrongOrigin = new WebSocket(endpoint, { origin: 'http://another.example' });
-  const [error] = await once(wrongOrigin, 'error');
-  assert.match(error.message, /403/);
-  const ws = new WebSocket(endpoint, { origin: local.origin });
-  await once(ws, 'open');
-  ws.send(JSON.stringify({ type: 'join', token: 'not an invite' }));
-  const [data] = await once(ws, 'message');
-  assert.match(JSON.parse(data).message, /inválida/);
-  await once(ws, 'close');
+  assert.equal(service.url, `${local.origin}/`);
 });
 
-test('tailnet mode requires a matching Serve login for the landing and the socket', async (t) => {
+const seat = (origin, headers = {}) =>
+  new WebSocket(`ws://127.0.0.1:${local.webPort}/seat`, { origin, headers });
+const offer = 'v=0\r\ns=test\r\n';
+const openGame = () => ({ offer, close() {} });
+const firstMessage = async (ws) =>
+  JSON.parse((await once(ws, 'message', { signal: AbortSignal.timeout(5000) }))[0]);
+
+async function expectForbidden(ws) {
+  const [error] = await once(ws, 'error', { signal: AbortSignal.timeout(5000) });
+  assert.match(error.message, /403/);
+}
+
+async function expectDenied(ws) {
+  const messages = [];
+  ws.on('message', (data) => messages.push(JSON.parse(data).type));
+  await once(ws, 'close', { signal: AbortSignal.timeout(5000) });
+  assert.deepEqual(messages, ['error']);
+}
+
+test('loopback admits one direct local seat and refuses forwarded requests', async (t) => {
+  let launches = 0;
+  const service = await start(local, () => {
+    launches++;
+    return openGame();
+  });
+  t.after(() => service.close());
+  for (const headers of [{ 'x-forwarded-for': '100.64.0.7' }, { 'tailscale-funnel-request': '1' }]) {
+    assert.equal((await fetch(local.origin, { headers })).status, 403);
+    await expectForbidden(seat(local.origin, headers));
+  }
+  assert.equal(launches, 0);
+  const first = await firstMessage(seat(local.origin));
+  assert.equal(first.type, 'offer');
+  assert.equal(first.sdp, offer);
+  await expectDenied(seat(local.origin));
+  assert.equal(launches, 1);
+});
+
+test('a tailnet seat starts only for a matching untagged allowlisted identity', async (t) => {
   const config = {
     ...local,
     origin: 'https://game.example.ts.net:8452',
     friends: new Set(['player@example.test']),
   };
-  const service = await start(config);
+  const login = 'player@example.test';
+  const ip = '100.64.0.7';
+  const headers = { 'tailscale-user-login': login, 'x-forwarded-for': ip };
+  const profile = { Node: { Tags: [] }, UserProfile: { LoginName: login } };
+  let identity;
+  let launches = 0;
+  const service = await start(
+    config,
+    () => {
+      launches++;
+      return openGame();
+    },
+    (address) => (address === ip ? identity : undefined),
+  );
   t.after(() => service.close());
   assert.equal((await fetch(local.origin)).status, 403);
   assert.equal(
@@ -121,15 +161,25 @@ test('tailnet mode requires a matching Serve login for the landing and the socke
     (await fetch(local.origin, { headers: { 'Tailscale-User-Login': 'player@example.test' } })).status,
     200,
   );
-  const ws = new WebSocket(local.origin.replace('http:', 'ws:') + '/seat', { origin: config.origin });
-  assert.match((await once(ws, 'error'))[0].message, /403/);
-  const unverified = new WebSocket(local.origin.replace('http:', 'ws:') + '/seat', {
-    origin: config.origin,
-    headers: { 'Tailscale-User-Login': 'player@example.test' },
-  });
-  await once(unverified, 'open');
-  const token = new URLSearchParams(new URL(service.invite).hash.slice(1)).get('invite');
-  unverified.send(JSON.stringify({ type: 'join', token }));
-  assert.match(JSON.parse((await once(unverified, 'message'))[0]).message, /identidad/);
-  await once(unverified, 'close');
+  await expectForbidden(seat(config.origin));
+  identity = profile;
+  await expectForbidden(seat(local.origin, headers));
+  await expectForbidden(seat(config.origin, { ...headers, 'tailscale-funnel-request': '1' }));
+  await expectDenied(seat(config.origin, { 'tailscale-user-login': login }));
+  const other = { LoginName: 'other@example.test' };
+  identity = { Node: {}, UserProfile: other };
+  await expectForbidden(seat(config.origin, { ...headers, 'tailscale-user-login': other.LoginName }));
+  for (identity of [
+    undefined,
+    { ...profile, UserProfile: other },
+    { ...profile, Node: { Tags: ['tag:test'] } },
+  ]) {
+    await expectDenied(seat(config.origin, headers));
+  }
+  assert.equal(launches, 0);
+  identity = profile;
+  const first = await firstMessage(seat(config.origin, headers));
+  assert.equal(first.type, 'offer');
+  assert.equal(first.sdp, offer);
+  assert.equal(launches, 1);
 });

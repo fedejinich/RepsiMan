@@ -80,7 +80,7 @@ async function trial(mode, gamePort) {
         }
       };
     });
-    await client.goto(service.invite);
+    await client.goto(service.url);
     await client
       .waitForFunction(
         () =>
