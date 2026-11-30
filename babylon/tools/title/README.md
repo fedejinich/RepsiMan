@@ -1,24 +1,26 @@
-# Opening media
+# Import the private opening movie
 
-The two editions use different films and soundtracks. The authored film is a 4:3 alley shot with an original synthesized score, heel/toe impacts, and one use of the repository's [disc-free voice take](../../../mods/kusneman/audio/README.md). Babylon renders the authored courier approach separately. The film ends at 5.200 seconds, where the 14-second authored cue can continue without replaying the call.
+Use your own Pepsiman (Japan) Track 1 in raw MODE2/2352 BIN format. Install Python 3 and an FFmpeg build with `psxstr`, `mdec`, `adpcm_xa`, `libx264`, and AAC. The importer also uses `ffprobe`.
 
-Regenerate the redistributable files from the repository root with FFmpeg and `uv`:
+```sh
+python3 -B babylon/tools/title/import_intro.py '/path/to/Pepsiman (Japan) (Track 1).bin'
+```
+
+The importer writes `opening-full.mp4` under `~/Library/Application Support/Kusneman/babylon-private`. It verifies the movie extent before decoding and refuses to replace a different existing file. It does not modify the disc or the old `intro.mp4`. Keep the output, the disc, and any captures outside Git and public builds.
+
+## What the private file contains
+
+`MOVIE0.STR;1` occupies Track 1 sectors 15857 through 23872. The 8016 raw sectors have SHA-256 `8d172a00513e206422e48e23be5be34d4293244ba8bbf7c4c08aa9fcecd643fa`. The next directory entry, `MOVIE1.STR;1`, begins at sector 23873 and is not part of the opening.
+
+The opening has 801 consecutive MDEC frames at 320 x 240 and 15 fps. Its 501 stereo XA blocks contain 1,010,016 samples per channel at 18,900 Hz. The last block carries the end-of-file flag. The H.264 picture runs for 53.400 seconds. The AAC track retains the original audio through 53.440 seconds. Both start at zero.
+
+The film shows the original live-action actor, location, and branded can, not Kusne. It includes the original fade to black. The subsequent Kusne approach and title cue belong to Babylon, not this file.
+
+## Regenerate the disc-free opening
+
+The shared edition has its own authored alley vignette and score. Its [voice recording](../../../mods/kusneman/audio/README.md) does not use disc audio. To regenerate only the shared media, run:
 
 ```sh
 uv run --with numpy==2.4.4 --with pillow==13.0.0 \
   python babylon/tools/title/render_intro.py babylon/src/media
 ```
-
-The optional private film joins the unbranded opening of the original live-action movie to the real-time PS1 title approach with the modded courier. The original live-action movie itself does not show that courier, and its later shots feature the original brand. The film cuts before the native title logo and menus. It already contains the courier approach and the patched title call; do not play a second approach or another voice over it.
-
-Keep all disc captures and the packaged `intro.mp4` outside Git. The default local pack serves the film only at `/__private/intro.mp4`. The current 7.300-second cut resumes the verified `title.wav` from **6.490 seconds**. That offset is relative to the imported WAV without the disc pregap. It is not the full film duration because the opening movie has its own production audio.
-
-`import_intro.py` takes two native capture directories. Each uses the audio-context clock for `frames/<seconds>-<index>.png` and stereo 44.1 kHz `runtime.wav` (with time zero preserved). Choose the visible boundaries from the frames and align the track start by comparing the captured audio to the verified `title.wav`; the runtime track flag is not an audio timestamp. Supply the patched Track 7 BIN and both cuts on the capture clocks:
-
-```sh
-python babylon/tools/title/import_intro.py ALLEY_CAPTURE ROAD_CAPTURE PATCHED_TRACK_7 \
-  --alley ALLEY_START ALLEY_SECONDS --road ROAD_START ROAD_SECONDS \
-  --track-start MEASURED_TRACK_ZERO
-```
-
-The tool refuses to replace different private media and prints the audio continuation time for the selected cut. For the verified take the respective values were `15.0 4.2`, `23.73 3.1`, and `20.3399`. Those capture-clock times must be remeasured for a new take.

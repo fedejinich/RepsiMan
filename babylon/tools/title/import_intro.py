@@ -1,88 +1,71 @@
-"""Install a clean opening film from private native capture frames and patched Track 7."""
-
+"""Import the complete original opening from a local raw Track 1 into the private pack."""
 import argparse
-import subprocess
-import wave
-from bisect import bisect_right
-from io import BytesIO
+from decimal import Decimal
+from hashlib import sha256
+import json
+import os
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
 
-from import_title import PRIVATE_PACK, title_wav
+from import_title import PRIVATE_PACK
 
-FPS = 30
-RATE = 44100
-
-
-def frames(source, start, length):
-    entries = sorted((float(f.name.split('-')[0]), f) for f in (source / 'frames').glob('*.png'))
-    times = [stamp for stamp, _ in entries]
-    if not times or start < times[0] or start + length > times[-1]:
-        raise ValueError(f'Segment lies outside the capture: {source}')
-    return [entries[bisect_right(times, start + index / FPS) - 1][1] for index in range(round(length * FPS))]
+# MOVIE0.STR;1 in this pressing's ISO 9660 root. The file size is in 2048-byte
+# logical blocks; the XA audio and STR headers require all 2352 physical bytes.
+LBA = 15857
+SECTORS = 8016
+RAW_SECTOR = 2352
+MOVIE_SHA256 = '8d172a00513e206422e48e23be5be34d4293244ba8bbf7c4c08aa9fcecd643fa'
+FRAMES = 801
+XA_BLOCKS = 501
 
 
-def samples(source, start, length):
-    offset = round(start * RATE)
-    count = round(length * RATE)
-    with wave.open(source, 'rb') as stream:
-        if (stream.getframerate(), stream.getnchannels(), stream.getsampwidth()) != (RATE, 2, 2):
-            raise ValueError('Expected a 44.1 kHz stereo PCM capture.')
-        if offset < 0 or offset + count > stream.getnframes():
-            raise ValueError('Audio segment lies outside the capture.')
-        stream.setpos(offset)
-        return stream.readframes(count)
+def verify(path):
+    probe = subprocess.check_output([
+        'ffprobe', '-v', 'error', '-count_frames', '-show_streams', '-of', 'json', path,
+    ])
+    video, audio = json.loads(probe)['streams']
+    if not (video['codec_name'] == 'h264' and video['pix_fmt'] == 'yuv420p'
+            and int(video['nb_read_frames']) == FRAMES and video['avg_frame_rate'] == '15/1'
+            and Decimal(video['duration']) == Decimal(FRAMES) / 15
+            and audio['codec_name'] == 'aac' and audio['channels'] == 2
+            and video['start_pts'] == audio['start_pts'] == 0
+            and abs(Decimal(audio['duration']) - Decimal(XA_BLOCKS * 2016) / 18900) <= Decimal('0.001')):
+        raise ValueError(f'Unexpected output streams: {probe.decode()}')
 
 
-def install(alley, alley_start, alley_length, road, road_start, road_length, track, track_start):
-    if any(length <= 0 or abs(length * FPS - round(length * FPS)) > 1e-6
-           for length in (alley_length, road_length)):
-        raise ValueError('Use positive durations aligned to 30 fps.')
-    image_paths = frames(alley, alley_start, alley_length) + frames(road, road_start, road_length)
-    track_offset = road_start - track_start
-    alley_sound = samples(str(alley / 'runtime.wav'), alley_start, alley_length)
-    track_sound = samples(BytesIO(title_wav(track.read_bytes())), track_offset, road_length)
+def import_movie(track):
+    with track.open('rb') as source:
+        source.seek(LBA * RAW_SECTOR)
+        sectors = source.read(SECTORS * RAW_SECTOR)
+    if sha256(sectors).hexdigest() != MOVIE_SHA256:
+        raise ValueError('Track does not contain the verified complete MOVIE0.STR at the expected extent')
+    if PRIVATE_PACK.resolve() != PRIVATE_PACK or any((p / '.git').exists() for p in (PRIVATE_PACK, *PRIVATE_PACK.parents)):
+        raise ValueError('Private media must remain outside Git and symlinked directories')
     PRIVATE_PACK.mkdir(mode=0o700, parents=True, exist_ok=True)
-    target = PRIVATE_PACK / 'intro.mp4'
-    with TemporaryDirectory(dir=PRIVATE_PACK) as scratch:
-        work = Path(scratch)
-        for index, path in enumerate(image_paths):
-            (work / f'{index:04}.png').symlink_to(path.resolve())
-        audio = work / 'sync.wav'
-        with wave.open(str(audio), 'wb') as stream:
-            stream.setparams((2, 2, RATE, 0, 'NONE', 'not compressed'))
-            stream.writeframes(alley_sound + track_sound)
-        output = work / 'intro.mp4'
+    target = PRIVATE_PACK / 'opening-full.mp4'
+    with TemporaryDirectory(dir=PRIVATE_PACK) as tmp:
+        movie = Path(tmp) / 'movie.str'
+        movie.write_bytes(sectors)
+        output = Path(tmp) / target.name
         subprocess.run([
-            'ffmpeg', '-hide_banner', '-loglevel', 'error', '-framerate', str(FPS),
-            '-i', str(work / '%04d.png'), '-i', str(audio), '-c:v', 'libx264', '-preset', 'slow',
-            '-crf', '17', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k',
-            '-movflags', '+faststart', str(output),
+            'ffmpeg', '-nostdin', '-v', 'error', '-f', 'psxstr', '-i', movie,
+            '-map', '0:v:0', '-map', '0:a:0', '-fps_mode', 'passthrough',
+            '-vf', 'scale=in_range=full:out_range=limited,format=yuv420p,setsar=1',
+            '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-color_range', 'tv',
+            '-c:a', 'aac', '-ar', '48000', '-b:a', '128k', '-movflags', '+faststart', output,
         ], check=True)
-        output.chmod(0o600)
+        verify(output)
+        os.chmod(output, 0o600)
         try:
             target.hardlink_to(output)
         except FileExistsError:
-            if target.is_symlink() or target.read_bytes() != output.read_bytes():
-                raise ValueError(f'Refusing to replace a different existing file: {target}') from None
-    return target, track_offset + road_length
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('alley', type=Path, help='Capture directory for the unbranded movie opening')
-    parser.add_argument('road', type=Path, help='Capture directory for the native title approach')
-    parser.add_argument('track', type=Path, help='Patched Track 7 BIN (read only)')
-    parser.add_argument('--alley', dest='alley_cut', type=float, nargs=2, metavar=('START', 'DURATION'), required=True)
-    parser.add_argument('--road', dest='road_cut', type=float, nargs=2, metavar=('START', 'DURATION'), required=True)
-    parser.add_argument('--track-start', type=float, help='Track 7 zero on the road capture clock', required=True)
-    args = parser.parse_args()
-    try:
-        target, resume = install(args.alley, *args.alley_cut, args.road, *args.road_cut, args.track, args.track_start)
-    except ValueError as error:
-        parser.error(str(error))
-    print(f'{target}\nResume title.wav at {resume:.3f} seconds.')
+            if target.is_symlink() or not target.is_file() or target.read_bytes() != output.read_bytes():
+                raise ValueError(f'Refusing to overwrite {target}') from None
+    return target
 
 
 if __name__ == '__main__':
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('track', type=Path, help='local Pepsiman (Japan) Track 1 MODE2/2352 BIN (read only)')
+    print(import_movie(parser.parse_args().track))
