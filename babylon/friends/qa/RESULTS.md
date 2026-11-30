@@ -9,6 +9,14 @@ The pilot runs the single Babylon edition from `c10a010`. No game code or media 
 - The operator independently tested the actual `8452` staging route in guest Chrome. They reported decoded opening audio (peak 0.57), menus, the textured race, and a successful right dodge. Both selected candidates were relay candidates. They observed no lost packets and only the three viewer HTTP resources in that run. This was not a physical remote-device test.
 - On this Mac, a bind-only probe succeeded on the host's own Tailscale IPv4 address. Starting with an unavailable address (`EADDRNOTAVAIL`) or an occupied media port (`EADDRINUSE`) failed explicitly. Neither test establishes direct peer reachability. Loopback plus the explicit TCP Serve forward avoids relying on direct interface delivery.
 
+## Invitation recovery
+
+On the original pilot build (`50b3ca6`), the iPhone user reported **Invitación inválida.** The coordinator used the same current invitation successfully in Chrome with the host process unchanged. That specific error is a rejected join secret, before seat identity verification or WebRTC. A missing fragment takes a different path. The actual iPhone string was not collected, so what changed it is unknown.
+
+An isolated Chrome session reproduced the exact error with an encoded trailing space. Retry sent the same rejected value. Reopening the corrected fragment in the same document did not rerun the viewer. A nonpersistent macOS `WKWebView` independently reproduced the URL semantics: `%20` decoded to a space, `replaceState` removed the fragment, and same-document navigation emitted `hashchange` without reloading the startup script. Neither test proves that iOS sharing appended a space.
+
+`node qa/invite.mjs` exercises recovery with a disposable invitation and the real admission check. Missing, malformed, and wrong-room paste inputs do not open a socket. A wrong but well-formed secret is rejected by the server. Pasting the original link or reopening it in the same document reaches the occupied-seat response, which requires a matching secret. The clean URL itself does not preserve authorization. No movie, throughput test, or live route is needed for this check.
+
 ## Simulated link
 
 One valid direct run and one valid shaped run used the same official release build, private pack, Chrome receiver, and game actions. Both selected relay/relay TURN over TCP. The calibrated profile measured 10.06 Mbps down and 2.00 Mbps up. The final shaped WebRTC RTT was 64 ms. The proxy counted 8,807,160 downstream TURN bytes during the film and 620 upstream WebSocket bytes over the input sequence. Both guests held right and dodged the oncoming car.

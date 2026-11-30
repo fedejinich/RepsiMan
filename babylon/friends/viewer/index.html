@@ -21,6 +21,23 @@
           <div>
             <p class="label">Partida compartida</p>
             <h2 id="status" role="status">Conectando…</h2>
+            <form id="invitation" hidden autocomplete="off">
+              <label for="original-link"
+                >Pegá el enlace completo del mensaje original, incluido <code>#invite=</code>. No copies la
+                dirección de esta pestaña.</label
+              >
+              <textarea
+                id="original-link"
+                rows="1"
+                maxlength="2048"
+                spellcheck="false"
+                autocapitalize="none"
+                autocorrect="off"
+                autocomplete="off"
+                required
+              ></textarea>
+              <button type="submit">Usar invitación</button>
+            </form>
             <button id="retry" hidden>Reintentar</button>
           </div>
         </section>

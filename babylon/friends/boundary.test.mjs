@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { spawn } from 'node:child_process';
+import { readFile, stat } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { test } from 'node:test';
 import { WebSocket } from 'ws';
 import { inputMessage, answerSdp } from './protocol.mjs';
@@ -7,6 +10,37 @@ import { start } from './server.mjs';
 import { settings } from './settings.mjs';
 
 const local = settings(['--port', '19182', '--media-port', '19183']);
+
+test('launcher hands off the exact link in a private file, never in stdout', async () => {
+  const child = spawn(process.execPath, ['server.mjs', '--port', '19328', '--media-port', '19329'], {
+    cwd: new URL('.', import.meta.url),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const closed = once(child, 'close');
+  let file;
+  try {
+    const [line] = await Promise.race([
+      once(child.stdout, 'data'),
+      closed.then(() => {
+        throw Error('Test launcher exited early');
+      }),
+    ]);
+    const output = line.toString().trim();
+    assert(output.startsWith('Private invitation file: ') && !output.includes('#invite='));
+    file = output.slice('Private invitation file: '.length);
+    const contents = await readFile(file, 'utf8');
+    assert(
+      /^http:\/\/127\.0\.0\.1:19328\/#invite=[A-Za-z0-9_-]{43}$/.test(contents) &&
+        contents === contents.trim(),
+    );
+    assert.equal((await stat(file)).mode & 0o777, 0o600);
+    assert.equal((await stat(dirname(file))).mode & 0o777, 0o700);
+  } finally {
+    child.kill();
+    await closed;
+  }
+  await assert.rejects(stat(file), { code: 'ENOENT' });
+});
 
 test('only game controls and private relay candidates cross the seat boundary', () => {
   for (const msg of [

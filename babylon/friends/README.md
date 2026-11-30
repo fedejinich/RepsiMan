@@ -13,7 +13,7 @@ The host runs the same `http://127.0.0.1:18967/?art=original` page as the local 
    npm start
    ```
 
-3. Open the printed invitation in another browser. Tap **Iniciar juego** or press Enter. If your browser keeps the video muted, select **Activar sonido**. Use the game's own controls. Turn a phone sideways for a larger view.
+3. Open the link from the private invitation file in another browser. The launcher prints the file path, not the secret. On macOS, `pbcopy < "/path/printed/by/the/launcher"` copies the link without printing it. Tap **Iniciar juego** or press Enter. If your browser keeps the video muted, select **Activar sonido**. Use the game's own controls. Turn a phone sideways for a larger view.
 4. Close the viewer to release the seat. While the seat is occupied, a second viewer cannot watch or control it. Restart the service to invalidate its invitation. Keep the full invite link private.
 
 Local mode uses `127.0.0.1:19177` and `127.0.0.1:19178`, separate from the tailnet staging ports. The launcher does not configure Tailscale, run a tunnel, or start the source game.
@@ -22,7 +22,7 @@ Local mode uses `127.0.0.1:19177` and `127.0.0.1:19178`, separate from the tailn
 
 1. On the host, check `tailscale serve status` and `tailscale funnel status`. Choose an unused, tailnet-only HTTPS port. Do not use Funnel. Do not replace an existing handler.
 2. Restrict your tailnet grants to the intended players and host. Allow TCP `8452` for HTTPS and TCP `18972` for media. No UDP port range or public STUN or TURN provider is needed.
-3. Start the viewer. For the first macOS test, keep **both** services on loopback. The command prints an invitation. It does not publish a route.
+3. Start the viewer. For the first macOS test, keep **both** services on loopback. The command writes the invitation to an owner-only file outside the checkout. It does not publish a route.
 
    ```sh
    npm start -- --tailnet --media-via-serve
@@ -37,13 +37,17 @@ Local mode uses `127.0.0.1:19177` and `127.0.0.1:19178`, separate from the tailn
    tailscale serve --tcp=18972 tcp://127.0.0.1:18972
    ```
 
-5. Open the invitation on the second device. Confirm film sound, menu input, and movement in the race. Try a second browser while playing. Disconnect and check that a new viewer gets a fresh title. Only then decide whether to switch an existing link. Stop the foreground Serve commands and launcher with Ctrl-C to end this staging session. Do not reset other Serve routes.
+5. Send the link from the private file directly to the intended player. Open the invitation on the second device. Confirm film sound, menu input, and movement in the race. Try a second browser while playing. Disconnect and check that a new viewer gets a fresh title. Only then decide whether to switch an existing link. Stop the foreground Serve commands and launcher with Ctrl-C to end this staging session. Do not reset other Serve routes.
 
 `--port`, `--media-port`, and `--https-port` change the viewer HTTP port, media TCP port, and friend-facing HTTPS port. Match the Serve command and the grants to those settings. The launcher rejects ports `18967`, `8449`, and `8451` for these listeners and routes. A production cutover is a separate operator change, not a staging command. The launcher reads the host DNS name and IPv4 address from Tailscale. Without `--media-via-serve`, the media listener uses the Tailscale IPv4 address directly. A failed bind stops startup. It never falls back to a wildcard or another interface. A successful bind alone does not prove that the macOS Network Extension delivers peer TCP traffic. Do not use the TCP Serve forward in direct mode.
 
 Only official Tailscale Serve may proxy the HTTP listener. [Tailscale Serve](https://github.com/tailscale/tailscale/blob/v1.104.1/ipn/ipnlocal/serve.go) replaces the forwarded client IP, strips incoming identity headers, and supplies a login only for user-owned devices. The viewer checks the HTTPS origin and the invite. Before opening a seat it checks the forwarded IP with local `tailscale whois`, rejects tagged nodes, and matches the returned login to the Serve header. Missing or ambiguous identity fails closed. As with the private game itself, the local host and its processes must be trusted.
 
 The invite secret stays in the URL fragment and is removed from the address bar after loading. Both peers use only the per-seat TURN server. Its relay addresses are virtual sockets inside the process: even someone with the media credential cannot dial the host, LAN, or Internet through it. The credential expires when the seat closes. Only the viewer HTML, JavaScript, and CSS have HTTP routes. Inputs and session negotiation use a same-origin WebSocket. A seat ends after five minutes without input or thirty minutes total.
+
+## Recover an invitation
+
+Copy the full link from the original message. Do not share the address visible after opening it: the viewer removes `#invite=…` from the address bar. Reloading the clean address cannot recover the secret. The viewer lets you paste the original same-room link without reading the clipboard or storing the token. It decodes the fragment once and ignores surrounding spaces, tabs, line endings, and nonbreaking spaces. It does not change case, repair characters, or accept incomplete tokens. If the server rejects a complete token, get the current link from the host. A restart invalidates previously issued links.
 
 ## Verify without touching the live preview
 
@@ -53,6 +57,7 @@ Build the official game in `babylon/` with `npm ci && npm run build`. Set `KUSNE
 npm ci
 npm run build:relay
 npm test
+node qa/invite.mjs
 (cd relay && go test -race ./...)
 npm run e2e
 ```

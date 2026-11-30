@@ -1,7 +1,9 @@
 import { spawn } from 'node:child_process';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { once } from 'node:events';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createServer } from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
@@ -129,9 +131,9 @@ export async function start(config, launch = openGame) {
       clearInterval(heartbeat);
       controller.abort();
     });
-    function fail(message) {
+    function fail(message, code) {
       if (signal.aborted) return;
-      send({ type: 'error', message });
+      send({ type: 'error', message, code });
       controller.abort();
       ws.close(1000);
     }
@@ -177,7 +179,7 @@ export async function start(config, launch = openGame) {
         const msg = JSON.parse(data.toString());
         if (state === 'join') {
           if (msg?.type !== 'join' || !sameSecret(msg.token, token)) {
-            fail('Invitación inválida.');
+            fail('Invitación inválida.', 'invite-mismatch');
             return;
           }
           state = 'verifying';
@@ -252,7 +254,16 @@ export async function start(config, launch = openGame) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const config = settings();
   const service = await start(config);
-  console.log(`Invitation (private): ${service.invite}`);
+  const directory = await mkdtemp(join(tmpdir(), 'kusneman-invite-'));
+  const file = join(directory, 'invitation.txt');
+  try {
+    await writeFile(file, service.invite, { mode: 0o600, flag: 'wx' });
+  } catch (error) {
+    await service.close();
+    await rm(directory, { recursive: true, force: true });
+    throw error;
+  }
+  console.log(`Private invitation file: ${file}`);
   if (config.origin.startsWith('https:')) {
     console.log(
       `Serve is not changed. Expected HTTPS proxy to http://127.0.0.1:${config.webPort}, tailnet media TCP ${config.mediaPort}.`,
@@ -264,7 +275,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const stop = () => {
     if (!stopping) {
       stopping = true;
-      void service.close();
+      void service.close().finally(() => rm(directory, { recursive: true, force: true }));
     }
   };
   process.on('SIGINT', stop);
