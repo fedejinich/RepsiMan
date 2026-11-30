@@ -11,7 +11,8 @@ import { buildStage } from './stage';
 import { advance, newRun, prompt, STEP } from './run';
 import { controls } from './input';
 import { Sounds } from './sound';
-import { titleTheme } from './titleTheme';
+import { opening } from './opening';
+import { mountLevelSelect } from './levelSelect';
 import './style.css';
 
 function element(id: string) {
@@ -21,6 +22,7 @@ function element(id: string) {
 }
 const screens = {
   intro: element('intro'),
+  menu: element('menu'),
   race: element('race'),
   result: element('result'),
   loading: element('loading'),
@@ -37,16 +39,6 @@ const clock = (ticks: number) => {
 };
 const sound = new Sounds();
 const soundButton = element('sound');
-const themeButton = element('theme');
-const stopTheme = titleTheme(themeButton);
-soundButton.onclick = () => {
-  sound.enabled = !sound.enabled;
-  soundButton.textContent = sound.enabled ? 'Sonido: sí' : 'Sonido: no';
-  soundButton.setAttribute('aria-pressed', String(sound.enabled));
-  if (!sound.enabled) stopTheme();
-  if (themeButton instanceof HTMLButtonElement) themeButton.disabled = !sound.enabled;
-  sound.unlock();
-};
 
 async function boot() {
   const canvas = element('world');
@@ -76,14 +68,27 @@ async function boot() {
   const camera = new FreeCamera('dispatch camera', Vector3.Zero(), scene);
   camera.minZ = 0.08;
   camera.maxZ = 155;
-  const [courier, stage] = await Promise.all([
+  const [courier, stage, intro] = await Promise.all([
     privateMode
       ? import('./discCourier').then((m) => m.loadDiscCourier(scene, '/__private/courier.json'))
       : buildCourier(scene),
     privateMode ? import('./discStreet').then((m) => m.loadDiscStreet(scene)) : buildStage(scene),
+    opening({
+      privateMode,
+      active: () => view === 'intro',
+      onStart: () => {
+        show('menu');
+        menu.open();
+      },
+    }),
   ]);
-  themeButton.hidden = !privateMode;
-  element('edition').textContent = privateMode ? 'ARTE DEL DISCO · LOCAL' : 'ARTE PROPIO';
+  soundButton.onclick = () => {
+    sound.enabled = !sound.enabled;
+    soundButton.textContent = sound.enabled ? 'Sonido: sí' : 'Sonido: no';
+    soundButton.setAttribute('aria-pressed', String(sound.enabled));
+    intro.mute(!sound.enabled);
+    sound.unlock();
+  };
   stage.update(0);
   const { player, pose } = courier;
   const shadow = contactShadow(scene);
@@ -106,23 +111,16 @@ async function boot() {
   };
   resize();
   new ResizeObserver(resize).observe(canvas);
-  const cameraAt = (title: boolean) => {
+  const cameraAt = () => {
     const portrait = canvas.clientWidth / canvas.clientHeight < 0.8;
-    if (title) {
-      camera.fov = portrait ? 0.92 : 0.76;
-      camera.position.set(portrait ? 2.35 : 2.65, portrait ? 1.67 : 1.8, portrait ? -3.4 : -3.6);
-      aim.set(portrait ? 0.02 : -1.35, portrait ? 1.14 : 1.16, 0.6);
-    } else {
-      camera.fov = portrait ? 1.12 : (51.1 * Math.PI) / 180;
-      const d = 4.0;
-      const follow = run.x * 0.97 + 0.05;
-      camera.position.set(follow, 2.48 + run.y * 0.14, run.z - d);
-      aim.set(
-        follow,
-        camera.position.y + run.y * 0.63 - 10 * Math.tan((14.18 * Math.PI) / 180),
-        camera.position.z + 10,
-      );
-    }
+    camera.fov = portrait ? 1.12 : (51.1 * Math.PI) / 180;
+    const follow = run.x * 0.97 + 0.05;
+    camera.position.set(follow, 2.48 + run.y * 0.14, run.z - 4);
+    aim.set(
+      follow,
+      camera.position.y + run.y * 0.63 - 10 * Math.tan((14.18 * Math.PI) / 180),
+      camera.position.z + 10,
+    );
     camera.setTarget(aim);
   };
   const updateHud = () => {
@@ -132,9 +130,8 @@ async function boot() {
     cue.dataset.jump = String(next === '¡Saltá ahora!');
   };
   const start = () => {
-    if (view !== 'intro' && view !== 'result') return;
-    stopTheme();
-    themeButton.hidden = true;
+    if (view !== 'menu' && view !== 'result') return;
+    intro.stop();
     run = newRun();
     lag = 0;
     fx = 0;
@@ -144,17 +141,25 @@ async function boot() {
     player.rotation.y = 0;
     stage.update(0);
     updateHud();
-    cameraAt(false);
+    cameraAt();
     show('race');
   };
-  element('start').onclick = start;
+  const menu = mountLevelSelect({
+    host: screens.menu,
+    privatePackUrl: privateMode ? '/__private/' : undefined,
+    onPlay: start,
+    onBack: () => {
+      show('intro');
+      intro.holdTitle();
+    },
+  });
   element('retry').onclick = start;
   window.addEventListener('keydown', (e) => {
     if (
       e.repeat ||
       e.code !== 'Enter' ||
       document.activeElement instanceof HTMLButtonElement ||
-      (view !== 'intro' && view !== 'result')
+      view !== 'result'
     )
       return;
     e.preventDefault();
@@ -177,9 +182,7 @@ async function boot() {
     show('result');
     element('outcome').focus({ preventScroll: true });
   };
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let introTime = 0;
-  cameraAt(true);
+  cameraAt();
   pose(0, 0, false);
   await scene.whenReadyAsync();
   show('intro');
@@ -194,11 +197,9 @@ async function boot() {
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
     if (document.hidden) return;
-    if (view === 'intro') {
-      introTime += dt;
-      cameraAt(true);
-      if (!reducedMotion) pose(Math.sin(introTime * 1.1) * 0.13, 0, false);
-    } else if (view === 'race') {
+    if (view === 'intro') intro.tick(dt);
+    if (view !== 'race' && view !== 'result') return;
+    if (view === 'race') {
       lag += dt;
       while (lag >= STEP && run.state === 'running') {
         for (const effect of advance(run, input.sample())) sound.play(effect);
@@ -208,7 +209,7 @@ async function boot() {
       shadow(run.x, run.z, run.y);
       stage.update(run.ticks);
       pose(run.phase, run.y, run.state === 'crash', run.progress);
-      cameraAt(false);
+      cameraAt();
       updateHud();
       if (run.state !== 'running') {
         fx += dt;

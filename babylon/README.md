@@ -1,6 +1,6 @@
 # Kusneman: first delivery
 
-This standalone Babylon.js game starts at dispatch and ends after the first oncoming cyan sedan. Run down the center, jump it, and land. A sideways dodge avoids a crash but does not complete the aerial delivery. The parked brown car and the crossing van are not the target. There is no second obstacle or full-level simulation.
+This standalone Babylon.js game opens on a 4:3 title screen and ends after the first oncoming cyan sedan. Run down the center, jump it, and land. A sideways dodge avoids a crash but does not complete the aerial delivery. The parked brown car and the crossing van are not the target. There is no second obstacle or full-level simulation.
 
 ## Play locally
 
@@ -12,9 +12,11 @@ npm run build
 npm run preview
 ```
 
-Open the printed loopback address. Select **Jugar** or press Enter. Hold Left/Right or A/D to steer. Press Space, Up, or W to jump. Hold the jump for more airtime. Touch devices have separate steer and jump buttons that support simultaneous touches. Select **Reintentar** to restart.
+Open the printed loopback address. Tap the opening screen or press Enter to play the film with sound. Use **Sonido** to mute it, or **Saltar intro** (Escape) to skip to the title. **Pulsá Start** opens the main menu. Choose **Nueva partida**, then **Nivel 1 · El barrio**. Enter or Space confirms the focused option; **Volver** or Escape goes back one screen. **Repetir intro** plays the film again from the title.
 
-The default edition has an authored courier and street, the project's title logo, and synthesized footsteps, jump, landing, and crash cues. The build bundles Babylon and its loaders locally. It neither reads a disc nor contacts a CDN. It does not change the canonical game or its deployment.
+Hold Left/Right or A/D to steer. Press Space, Up, or W to jump. Hold the jump for more airtime. Touch devices have separate steer and jump buttons that support simultaneous touches. Select **Reintentar** to restart the run.
+
+The default edition has a disc-free opening film and score, an animated courier on a dark road, the project's title logo, an authored street, and synthesized gameplay cues. The build bundles Babylon and its loaders locally. It neither reads a disc nor contacts a CDN. It does not change the canonical game or its deployment.
 
 ## Play with local disc assets
 
@@ -35,9 +37,10 @@ This option is for a local operator with the supported source files. Do not publ
 
 3. Follow the [stage extraction guide](tools/stage/README.md). Copy the output `stage-original.glb` into `$KUSNEMAN_PACK` alongside `courier.json`. The stage requires the capture-derived `OpeningTraffic` animation group.
 4. For the optional patched title theme, run `python3 babylon/tools/title/import_title.py "/path/to/patched Track 7.bin"`. The extractor verifies the track and writes `title.wav` into the default private directory above.
-5. From `babylon/`, run `npm run build` and `npm run private`. Open `http://127.0.0.1:4175/?art=original`. **Escuchar tema** starts the optional local title cue. Starting the run stops it. Gameplay effects remain synthesized in both editions.
+5. To use the private opening, follow the [opening media guide](tools/title/README.md). Its short film combines an excerpt of the live-action opening with the actual modded courier approach. Keep `intro.mp4` outside the checkout. An optional transparent `kusne-head.webp` in the same private pack replaces the rotating cap in the menus. Without it the cap stands alone; the public game never requests a portrait.
+6. From `babylon/`, run `npm run build` and `npm run private`. Open `http://127.0.0.1:4175/?art=original`. The film continues into the local title cue and stops when the race begins. Missing optional media falls back to the authored opening or score. Gameplay effects remain synthesized in both editions.
 
-The private server binds to loopback and exposes only `courier.json`, `stage-original.glb`, and `title.wav` through named same-origin routes. It does not serve a disc, a general-purpose file listing, or other files in the pack. The private selection fails visibly if required models are missing. Omitting `?art=original` selects authored art even on this server.
+The private server binds to loopback and exposes only `courier.json`, `stage-original.glb`, `title.wav`, `intro.mp4`, and `kusne-head.webp` through named same-origin routes. It does not serve a disc, a general-purpose file listing, or other files in the pack. The private selection fails visibly if required models are missing. Omitting `?art=original` selects authored art even on this server.
 
 ## What comes from the original
 

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#182f30" />
+    <meta name="theme-color" content="#08090d" />
     <link rel="icon" href="data:," />
     <title>¡Kusneman! | Primer reparto</title>
   </head>
@@ -12,34 +12,29 @@
       id="world"
       aria-label="Un repartidor corre por el barrio hacia un auto celeste que viene de frente"
     ></canvas>
-    <header class="topline">
-      <span class="brand"><i aria-hidden="true">///</i> REPARTO EXPRÉS</span>
-      <div class="audio-tools">
-        <button id="theme" type="button" hidden>Escuchar tema</button
-        ><button id="sound" type="button" aria-pressed="true">Sonido: sí</button>
-      </div>
-    </header>
     <main>
-      <section id="intro" class="screen intro" aria-labelledby="title" hidden>
-        <div class="titleblock">
-          <div class="kicker">
-            <span class="dash"></span> RUTA&nbsp; 01 <span class="dot">/</span> EL BARRIO
-          </div>
+      <section id="intro" class="screen" aria-labelledby="title" hidden>
+        <div class="aperture" id="title-frame">
+          <canvas id="road" aria-hidden="true"></canvas>
+          <canvas id="performer" aria-hidden="true"></canvas>
           <h1 id="title"><img src="../web/assets/title-logo-recompiled.png" alt="¡Kusneman!" /></h1>
-          <p class="tagline">Tu primer reparto.</p>
-        </div>
-        <div class="ticket">
-          <p class="label">HOJA DE RUTA <span>001</span></p>
-          <p class="brief">
-            Corré por el medio. Saltá el auto celeste que viene de frente y aterrizá del otro lado.
-          </p>
-          <button id="start" class="action" type="button">Jugar <span aria-hidden="true">➜</span></button>
-          <p class="commands keyboard">
-            <kbd>←</kbd><kbd>→</kbd> moverte <em>·</em> <kbd>Espacio</kbd> saltar
-          </p>
-          <p class="commands touch-copy">Sostené las flechas para moverte y Saltar para ganar altura.</p>
+          <canvas id="lettering" aria-hidden="true"></canvas>
+          <video
+            id="movie"
+            playsinline
+            preload="none"
+            aria-label="Película de introducción de Kusneman"
+            hidden
+          ></video>
+          <button id="start" type="button" aria-label="Ver introducción"></button>
+          <div class="transport">
+            <button id="replay" type="button" hidden>Repetir intro</button>
+            <span id="unlock-hint">Ver intro con sonido</span>
+            <button id="skip" type="button" hidden>Saltar intro ▸</button>
+          </div>
         </div>
       </section>
+      <section id="menu" class="screen" aria-label="Menú principal" hidden></section>
       <section id="race" class="screen" aria-label="Reparto en curso" hidden>
         <div class="racehud">
           <div class="hudtag"><span>RUTA</span><strong>01</strong></div>
@@ -71,7 +66,7 @@
       </section>
       <div id="loading" role="status">Preparando el reparto…</div>
     </main>
-    <footer><span id="edition">ARCADE LOCAL</span><i></i><span>HASTA EL PRIMER AUTO</span></footer>
+    <button id="sound" type="button" aria-pressed="true">Sonido: sí</button>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
