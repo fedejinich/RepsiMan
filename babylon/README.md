@@ -40,7 +40,7 @@ Open the printed loopback address. `/` and `/?art=original` open the same game. 
 3. The main menu opens automatically. Choose **Nueva partida**, then **Nivel 1 · El barrio**. Enter or Space confirms. **Volver** or Escape goes back one screen.
 4. Hold Left/Right or A/D to steer. Press Space, Up, or W to jump. Hold the jump for more airtime. Touch controls support steering and jumping at once. Choose **Reintentar** to restart the run.
 
-The server binds to loopback. It serves only the five named pack files under `/__private/`. Do not forward this server to a network or Tailnet. The build includes neither disc assets nor a second playable art mode.
+The server binds to loopback. It serves only the five named pack files under `/__private/`. Do not forward this server to a network or Tailnet. The build includes neither disc assets nor a second playable art mode. To let a friend play without receiving the pack, [share the rendered tab over Tailscale](friends/README.md).
 
 ## Simulation
 

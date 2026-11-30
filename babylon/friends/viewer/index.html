@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#10151b" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Kusne · Sala de juego</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/client.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Kusne</h1>
+        <span>Sala privada</span>
+      </header>
+      <div class="screen">
+        <video id="game" playsinline autoplay muted tabindex="0" aria-label="Pantalla de juego"></video>
+        <section id="panel">
+          <div>
+            <p class="label">Partida compartida</p>
+            <h2 id="status" role="status">Conectando…</h2>
+            <button id="retry" hidden>Reintentar</button>
+          </div>
+        </section>
+      </div>
+      <footer>
+        <p>Usá las flechas y la barra espaciadora, o tocá los controles del juego.</p>
+        <button id="sound" hidden>Activar sonido</button>
+      </footer>
+    </main>
+  </body>
+</html>
