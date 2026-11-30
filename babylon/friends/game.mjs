@@ -3,7 +3,7 @@ import { chromium } from 'playwright';
 const viewport = { width: 960, height: 720 };
 const privateMedia = new Set(['/__private/opening-full.mp4', '/__private/title.wav']);
 
-async function capture(turn) {
+async function capture({ turn, viewport }) {
   const handle = crypto.randomUUID();
   navigator.mediaDevices.setCaptureHandleConfig({ handle, permittedOrigins: [location.origin] });
   const stream = await navigator.mediaDevices.getDisplayMedia({
@@ -35,8 +35,13 @@ async function capture(turn) {
   )
     throw Error('Tab capture unavailable');
 
+  await video.applyConstraints({
+    width: { exact: viewport.width },
+    height: { exact: viewport.height },
+    frameRate: { ideal: 60 },
+  });
   audio.contentHint = 'music';
-  video.contentHint = 'motion';
+  video.contentHint = 'detail';
   const pc = new RTCPeerConnection({
     iceServers: [turn],
     iceTransportPolicy: 'relay',
@@ -45,10 +50,19 @@ async function capture(turn) {
   for (const track of [audio, video]) {
     track.addEventListener('ended', () => window.endGameSession(), { once: true });
     const transceiver = pc.addTransceiver(track, { direction: 'sendonly', streams: [stream] });
-    if (track === audio)
+    if (track === video) {
+      // Prefer the hardware encoder on the Mac host; keep fallbacks for other receivers.
+      const codecs = RTCRtpSender.getCapabilities('video').codecs;
+      const h264 = (c) => c.mimeType.toLowerCase() === 'video/h264';
+      transceiver.setCodecPreferences([...codecs.filter(h264), ...codecs.filter((c) => !h264(c))]);
+      const params = transceiver.sender.getParameters();
+      params.degradationPreference = 'maintain-resolution';
+      await transceiver.sender.setParameters(params);
+    } else {
       transceiver.setCodecPreferences(
         RTCRtpSender.getCapabilities('audio').codecs.filter((c) => c.mimeType.toLowerCase() === 'audio/opus'),
       );
+    }
   }
   pc.oniceconnectionstatechange = () => {
     if (pc.iceConnectionState === 'failed') window.endGameSession();
@@ -123,9 +137,25 @@ function controls(page, cdp) {
   };
 }
 
-export async function openGame({ turn, signal, onFailure, gamePort = 18967 }) {
+function watchControls() {
+  const title = document.querySelector('#title-frame');
+  let previous;
+  function update() {
+    const view = document.body.dataset.view;
+    const mode =
+      view === 'intro' ? (['film', 'approach'].includes(title.dataset.phase) ? 'skip' : 'start') : view;
+    if (previous !== mode) window.showGameControls(mode);
+    previous = mode;
+  }
+  const observer = new MutationObserver(update);
+  observer.observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
+  observer.observe(title, { attributes: true, attributeFilter: ['data-phase'] });
+  update();
+}
+
+export async function openGame({ turn, signal, onFailure, onControls, gamePort = 18967 }) {
   if (!Number.isInteger(gamePort) || gamePort < 1 || gamePort > 65535) throw Error('Invalid game port');
-  const game = new URL(`http://127.0.0.1:${gamePort}/?art=original`);
+  const game = new URL(`http://127.0.0.1:${gamePort}/?art=original&presentation=stream`);
   signal.throwIfAborted();
   const launching = chromium.launch({
     channel: 'chrome',
@@ -251,7 +281,15 @@ export async function openGame({ turn, signal, onFailure, gamePort = 18967 }) {
       },
       [...privateMedia],
     );
-    peer = await page.evaluateHandle(capture, turn);
+    if ((await page.locator('body').getAttribute('data-presentation')) !== 'stream') {
+      console.error('The source preview needs the matching stream presentation build.');
+      throw Error('Source build mismatch');
+    }
+    if (onControls) {
+      await page.exposeFunction('showGameControls', onControls);
+      await page.evaluate(watchControls);
+    }
+    peer = await page.evaluateHandle(capture, { turn, viewport });
     const offer = await peer.evaluate(({ sdp }) => sdp);
     const dispatch = controls(page, await context.newCDPSession(page));
     let queue = Promise.resolve();

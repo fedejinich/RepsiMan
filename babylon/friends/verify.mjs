@@ -4,7 +4,9 @@ import { once } from 'node:events';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
+import { chromium, devices } from 'playwright';
+import { drivePhoneRace } from './qa/phone-controls.mjs';
+import { raceMedia } from './qa/race-media.mjs';
 import { openGame } from './game.mjs';
 import { start } from './server.mjs';
 import { settings } from './settings.mjs';
@@ -37,7 +39,7 @@ try {
     return game;
   });
   browser = await chromium.launch({ channel: 'chrome', headless: true, chromiumSandbox: true });
-  const client = await browser.newPage({ viewport: { width: 540, height: 780 }, hasTouch: true });
+  const client = await browser.newPage(devices['iPhone 13']);
   await client.addInitScript(() => {
     const NativePeer = window.RTCPeerConnection;
     window.RTCPeerConnection = class extends NativePeer {
@@ -64,7 +66,7 @@ try {
   } catch (error) {
     throw Error('No decoded video: ' + (await client.locator('#status').textContent()), { cause: error });
   }
-  assert.equal(host.url(), `http://127.0.0.1:${gamePort}/?art=original`);
+  assert.equal(host.url(), `http://127.0.0.1:${gamePort}/?art=original&presentation=stream`);
   assert.equal(new URL(client.url()).hash, '');
   assert.equal(await client.locator('form').count(), 0);
   const other = await browser.newPage();
@@ -124,7 +126,7 @@ try {
     await client.touchscreen.tap(x, y);
   }
   await pixelsMatch('title', 12);
-  await tap('#start');
+  await client.getByRole('button', { name: 'Iniciar' }).tap();
   assert.equal(await client.locator('video').evaluate((v) => v.muted), false);
   await client.locator('video').evaluate(async (v) => {
     const ctx = new AudioContext();
@@ -146,6 +148,8 @@ try {
       document.querySelector('#movie').currentSrc.endsWith('/__private/opening-full.mp4') &&
       document.querySelector('#movie').currentTime > 1,
   );
+  assert(await host.locator('#skip').isHidden());
+  assert(await host.locator('#sound').isHidden());
   await hear('full disc film');
   await pixelsMatch('opening-film', 35);
   await host.waitForFunction(() => document.querySelector('#movie').currentTime > 50, null, {
@@ -156,7 +160,14 @@ try {
   await host.locator('#menu-new:visible').waitFor({ timeout: 18000 });
   await host.waitForTimeout(700);
   await pixelsMatch('new-game-menu', 12);
-  await client.keyboard.press('Enter');
+  await client.getByRole('button', { name: 'Silenciar' }).tap();
+  await client.getByRole('button', { name: 'Derecha' }).tap();
+  await host.waitForFunction(() => document.activeElement.id === 'menu-back');
+  await client.getByRole('button', { name: 'Izquierda' }).tap();
+  await host.waitForFunction(() => document.activeElement.id === 'menu-new');
+  assert(await client.locator('video').evaluate((v) => v.muted));
+  await client.getByRole('button', { name: 'Activar sonido' }).tap();
+  await client.getByRole('button', { name: 'Elegir' }).tap();
   const level = host.getByRole('button', { name: 'Nivel 1 · El barrio' });
   await level.waitFor();
   await host.waitForTimeout(600);
@@ -168,6 +179,15 @@ try {
   );
   await hear('race Web Audio');
   await pixelsMatch('textured-race', 30);
+  const media = await raceMedia(host, client);
+  console.log('Race media:', JSON.stringify(media));
+  assert.equal(media.view, 'race');
+  assert.equal(media.endView, 'race');
+  assert.deepEqual(media.presentedSizes, ['960x720']);
+  for (const stage of ['render', 'capture', 'encoded', 'decoded', 'inbound'])
+    assert.deepEqual(media[stage], [960, 720], stage);
+  assert(media.fps >= 25 && media.callbacks >= 45 && media.intervalP95ms < 120);
+  assert(media.samples > 80000 && media.concealed < media.samples * 0.01);
   await client.keyboard.down('ArrowRight');
   await host.getByRole('heading', { name: 'Lo esquivaste.' }).waitFor({ timeout: 15000 });
   await client.keyboard.up('ArrowRight');
@@ -191,32 +211,8 @@ try {
   assert.equal(stats.transport, 'tcp');
   assert(stats.codecs.includes('audio/opus') && stats.frames > 0 && stats.samples > 0);
   console.log('Negotiated transport:', JSON.stringify(stats));
-  await client.setViewportSize({ width: 844, height: 390 });
-  await tap('#retry');
-  await host.locator('#race:visible').waitFor();
-  await host.evaluate(() => {
-    window.contacts = [];
-    for (const type of ['pointerdown', 'pointerup'])
-      document.addEventListener(type, (e) => window.contacts.push([type, e.target.id, e.isTrusted]), true);
-  });
-  const fingers = await client.context().newCDPSession(client);
-  const right = { ...(await point('#right')), id: 1 },
-    jump = { ...(await point('#jump')), id: 2 };
-  await fingers.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [right] });
-  await fingers.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [jump] });
-  await host.waitForFunction(() => window.contacts.length === 2);
-  await client.waitForTimeout(400);
-  await fingers.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [jump] });
-  await host.waitForFunction(() => window.contacts.length === 3);
-  await client.waitForTimeout(1100);
-  await fingers.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [right] });
-  await host.waitForFunction(() => window.contacts.length >= 4);
-  assert.deepEqual(await host.evaluate(() => window.contacts), [
-    ['pointerdown', 'right', true],
-    ['pointerdown', 'jump', true],
-    ['pointerup', 'jump', true],
-    ['pointerup', 'right', true],
-  ]);
+  for (const orientation of ['portrait', 'landscape'])
+    await drivePhoneRace({ client, host, orientation, artifacts });
   assert.deepEqual(
     [...routes].sort(),
     ['/', '/client.js', '/style.css'].map((p) => config.origin + p).sort(),
@@ -237,6 +233,10 @@ try {
     `Fresh decoded title after disconnect in ${((Date.now() - reconnectStart) / 1000).toFixed(1)}s`,
   );
   assert.equal(await host.locator('#title-frame').getAttribute('data-phase'), 'ready');
+  await other.keyboard.press('Enter');
+  await host.waitForFunction(() => document.querySelector('#movie').currentTime > 0.2);
+  await other.keyboard.press('Escape');
+  await host.waitForFunction(() => document.querySelector('#title-frame').dataset.phase === 'approach');
   console.log(
     'PASS: one reusable seat, full film, Web Audio, touch, keyboard, textured race, viewer files only.',
   );

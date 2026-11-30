@@ -3,6 +3,15 @@ const panel = document.querySelector('#panel');
 const status = document.querySelector('#status');
 const retry = document.querySelector('#retry');
 const sound = document.querySelector('#sound');
+const directions = document.querySelector('#directions');
+const action = document.querySelector('#action');
+const modes = new Map([
+  ['start', ['Iniciar', 'Enter']],
+  ['skip', ['Saltar intro', 'Escape']],
+  ['menu', ['Elegir', 'Enter']],
+  ['race', ['Saltar', 'Space']],
+  ['result', ['Reintentar', 'Enter']],
+]);
 
 function cleanAddress() {
   history.replaceState(null, '', '/');
@@ -24,15 +33,32 @@ const codes = new Set([
 ]);
 
 function bindControls(send, signal, enableSound) {
-  const keys = new Set();
+  const held = new Map();
   const pointers = new Map();
+  const buttons = [...directions.querySelectorAll('button'), action];
   const options = { signal };
-  function reset() {
-    keys.clear();
-    pointers.clear();
-    send({ type: 'reset' });
+  function press(owner, code) {
+    if (held.has(owner)) return;
+    if (![...held.values()].includes(code)) send({ type: 'key', code, down: true });
+    held.set(owner, code);
+    for (const button of buttons) if (button.dataset.code === code) button.toggleAttribute('data-held', true);
+    enableSound();
   }
+  function release(owner) {
+    const code = held.get(owner);
+    if (!held.delete(owner) || [...held.values()].includes(code)) return;
+    send({ type: 'key', code, down: false });
+    for (const button of buttons) if (button.dataset.code === code) button.removeAttribute('data-held');
+  }
+  function reset() {
+    if (held.size || pointers.size) send({ type: 'reset' });
+    held.clear();
+    pointers.clear();
+    for (const button of buttons) button.removeAttribute('data-held');
+  }
+  signal.addEventListener('abort', reset, { once: true });
   window.addEventListener('blur', reset, options);
+  matchMedia('(orientation: portrait)').addEventListener('change', reset, options);
   document.addEventListener(
     'visibilitychange',
     () => {
@@ -55,14 +81,34 @@ function bindControls(send, signal, enableSound) {
             (event.shiftKey && event.code === 'Tab'))
         )
           return;
-        if (!down && !keys.has(event.code)) return;
+        if (!down && !held.has(event.code)) return;
         event.preventDefault();
-        if (down && (event.repeat || keys.has(event.code))) return;
-        if (down) {
-          keys.add(event.code);
-          enableSound();
-        } else keys.delete(event.code);
-        send({ type: 'key', code: event.code, down });
+        if (!down) release(event.code);
+        else if (!event.repeat) press(event.code, event.code);
+      },
+      options,
+    );
+  }
+  for (const button of buttons) {
+    button.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        button.setPointerCapture(event.pointerId);
+        press(event.pointerId, button.dataset.code);
+      },
+      options,
+    );
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+      button.addEventListener(type, (event) => release(event.pointerId), options);
+    button.addEventListener('contextmenu', (event) => event.preventDefault(), options);
+    button.addEventListener(
+      'click',
+      (event) => {
+        if (event.detail !== 0) return;
+        press('activation', button.dataset.code);
+        release('activation');
       },
       options,
     );
@@ -111,6 +157,7 @@ function bindControls(send, signal, enableSound) {
     );
   }
   game.addEventListener('contextmenu', (event) => event.preventDefault(), options);
+  return reset;
 }
 
 function connect() {
@@ -127,7 +174,16 @@ function connect() {
   const endpoint = new URL('/seat', location.href);
   endpoint.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const ws = new WebSocket(endpoint);
-  let pc;
+  let pc, resetControls;
+  let mode = 'start';
+  let autoSound = true;
+  function showControls() {
+    const [label, code] = modes.get(mode);
+    action.textContent = label;
+    action.dataset.code = code;
+    action.hidden = false;
+    directions.hidden = mode !== 'race' && mode !== 'menu';
+  }
   const deadline = setTimeout(() => end('La partida no respondió a tiempo.'), 60000);
   function end(message) {
     if (signal.aborted) return;
@@ -139,7 +195,7 @@ function connect() {
     game.muted = true;
     panel.hidden = false;
     retry.hidden = false;
-    sound.hidden = true;
+    directions.hidden = action.hidden = sound.hidden = true;
     status.textContent = message;
   }
   function send(message) {
@@ -158,29 +214,43 @@ function connect() {
     () => {
       clearTimeout(deadline);
       panel.hidden = true;
-      sound.hidden = !game.muted;
-      game.focus({ preventScroll: true });
-      bindControls(send, signal, enableSound);
+      showControls();
+      updateSound();
+      if (matchMedia('(pointer: fine)').matches) game.focus({ preventScroll: true });
+      resetControls = bindControls(send, signal, () => {
+        if (autoSound && game.muted) void enableSound();
+      });
     },
     { signal, once: true },
   );
+  function updateSound() {
+    sound.hidden = false;
+    sound.textContent = game.muted ? 'Sonido: no' : 'Sonido: sí';
+    sound.setAttribute('aria-label', game.muted ? 'Activar sonido' : 'Silenciar');
+    sound.setAttribute('aria-pressed', String(!game.muted));
+  }
   async function enableSound() {
-    if (!game.muted) return;
     game.muted = false;
     try {
       await game.play();
-      if (!signal.aborted) {
-        sound.hidden = true;
-        game.focus({ preventScroll: true });
-      }
     } catch {
-      if (!signal.aborted) {
-        game.muted = true;
-        sound.hidden = false;
-      }
+      game.muted = true;
     }
+    if (!signal.aborted) updateSound();
   }
-  sound.addEventListener('click', enableSound, { signal });
+  sound.addEventListener(
+    'click',
+    () => {
+      autoSound = game.muted;
+      if (autoSound) void enableSound();
+      else {
+        game.muted = true;
+        updateSound();
+      }
+      game.focus({ preventScroll: true });
+    },
+    { signal },
+  );
   ws.addEventListener(
     'message',
     async (event) => {
@@ -193,6 +263,14 @@ function connect() {
               ? 'Hay alguien jugando. Volvé a intentar en un rato.'
               : message.slice(0, 240),
           );
+          return;
+        }
+        if (msg.type === 'controls' && modes.has(msg.mode)) {
+          mode = msg.mode;
+          if (resetControls) {
+            resetControls();
+            showControls();
+          }
           return;
         }
         if (msg.type !== 'offer' || pc) return;

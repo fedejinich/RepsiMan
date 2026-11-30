@@ -93,7 +93,7 @@ async function trial(mode, gamePort) {
         throw Error('Viewer timeout: ' + (await client.locator('#status').textContent()));
       });
     assert(await client.locator('#panel').isHidden(), await client.locator('#status').textContent());
-    assert.equal(host.url(), `http://${address(gamePort)}/?art=original`);
+    assert.equal(host.url(), `http://${address(gamePort)}/?art=original&presentation=stream`);
     await client.locator('#sound').click();
     await client.waitForFunction(() => !document.querySelector('#game').muted);
     await client.evaluate(watchViewer);

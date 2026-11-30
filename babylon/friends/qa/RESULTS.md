@@ -1,6 +1,27 @@
-# Private pilot handoff
+# Private viewer measurements
 
-The pilot runs the single Babylon edition from `c10a010`. No game code or media changed. The launcher reserves `8451`, `8449`, and `18967`. Keep `8452` as the pilot route. Do not use a normal launcher command to cut over the existing service.
+## Phone presentation
+
+The baseline was `fe02f6f`. Its rebuilt entry bundle matched the installed private game's SHA-256. The comparison used a fresh Chrome guest with Playwright's iPhone 13 profile, a 960×720 host tab, the same private pack, and TURN over TCP on loopback. Neither run used the live room. Screenshots containing game frames stay outside Git.
+
+The baseline capture track initially reported 960×720 before WebRTC attached it. During the race the WebGL drawing buffer was 320×240, the sender-bound track was 360×270, and the guest decoded 360×270. A second baseline run reproduced all three dimensions. Chrome reported a bandwidth limitation on its VP8 sender, with zero time limited by CPU. Exact capture constraints and a larger drawing buffer alone still delivered 360×270. With the resolution preference, software VP8 delivered 960×720 but only 34 decoded frames/s in a two-second sample. The final host prefers H.264 with codec fallback. No bitrate limit or simulation timing changed.
+
+| Two-second race sample, after the unskipped film | Before | Phone presentation |
+| --- | ---: | ---: |
+| WebGL drawing buffer | 320×240 | 960×720 |
+| Capture track during the race | 360×270 | 960×720 |
+| Guest decoded dimensions | 360×270 | 960×720 |
+| Decoded frames/s | 54 | 56 |
+| Dropped video frames | 0 | 0 |
+| Received / concealed audio samples | 96,000 / 0 | 96,000 / 0 |
+
+The final run negotiated H.264 via VideoToolbox and stereo Opus. The guest compositor presented only 960×720 frames in the sample: 98 callbacks, with a 50 ms p95 interval. The sender reported no active limitation during the sample, 1.13 seconds previously limited by bandwidth, and zero by CPU. This is a local cadence check, not a speedup claim or a remote bandwidth guarantee.
+
+The phone guest played the complete movie, heard the approach and race, and navigated the menus by touch. It held steering and jump together in both orientations. The host received trusted key transitions, showed the airborne cue, then registered the dodge. Rotating with a direction held or cancelling the touch released the key. The viewer kept its controls outside the 4:3 frame. Only the three viewer resources reached the guest. A separate test pointed the new host at an isolated copy of the older installed preview and confirmed that it refused the seat. No live service or physical iPhone was exercised by these checks.
+
+## Earlier private pilot
+
+The pilot ran the single Babylon edition from `c10a010`. No game code or media changed in that pilot. The launcher reserves `8451`, `8449`, and `18967`. Keep `8452` as the pilot route. Do not use a normal launcher command to cut over the existing service.
 
 ## Evidence
 

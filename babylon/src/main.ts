@@ -45,6 +45,8 @@ async function boot() {
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error('Canvas unavailable.');
   if (!['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname))
     throw new Error('The private art pack needs a loopback preview.');
+  const streaming = new URLSearchParams(location.search).get('presentation') === 'stream';
+  if (streaming) document.body.dataset.presentation = 'stream';
   const engine = new Engine(
     canvas,
     false,
@@ -101,7 +103,7 @@ async function boot() {
   const aim = Vector3.Zero();
   const resize = () => {
     engine.setHardwareScalingLevel(
-      Math.max(1, Math.min(innerWidth / 256, innerHeight / 240)),
+      streaming ? 1 : Math.max(1, Math.min(innerWidth / 256, innerHeight / 240)),
     );
     engine.resize();
   };

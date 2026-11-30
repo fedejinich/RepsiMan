@@ -439,6 +439,15 @@ h2 {
     bottom: max(80px, 12vh);
   }
 }
+body[data-presentation='stream'] :is(.touchpad, #sound, #skip) {
+  display: none;
+}
+body[data-presentation='stream'] #cue {
+  bottom: 7vh;
+}
+body[data-presentation='stream'] .goal {
+  margin-top: 0;
+}
 @media (max-aspect-ratio: 4/5) {
   .racehud {
     top: 16px;

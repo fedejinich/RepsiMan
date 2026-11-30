@@ -12,8 +12,8 @@
   <body>
     <main>
       <header>
-        <h1>Kusne</h1>
-        <span>Sala privada</span>
+        <h1>Kusne <small>Sala privada</small></h1>
+        <button id="sound" hidden aria-label="Activar sonido" aria-pressed="false">Sonido: no</button>
       </header>
       <div class="screen">
         <video id="game" playsinline autoplay muted tabindex="0" aria-label="Pantalla de juego"></video>
@@ -25,10 +25,12 @@
           </div>
         </section>
       </div>
-      <footer>
-        <p>Usá las flechas y la barra espaciadora, o tocá los controles del juego.</p>
-        <button id="sound" hidden>Activar sonido</button>
-      </footer>
+      <div id="directions" role="group" aria-label="Dirección" hidden>
+        <button data-code="ArrowLeft" aria-label="Izquierda">◀</button>
+        <button data-code="ArrowRight" aria-label="Derecha">▶</button>
+      </div>
+      <button id="action" hidden>Iniciar</button>
+      <p class="keyboard">Usá las flechas para moverte, la barra espaciadora para saltar y Enter para elegir.</p>
     </main>
   </body>
 </html>

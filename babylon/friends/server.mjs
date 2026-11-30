@@ -142,7 +142,12 @@ export async function start(config, launch = openGame, lookup) {
           signal,
           () => fail('Se cortó el enlace de medios.'),
           async (turn) => {
-            game = await launch({ turn, signal, onFailure: () => fail('Se cortó la transmisión.') });
+            game = await launch({
+              turn,
+              signal,
+              onControls: (mode) => send({ type: 'controls', mode }),
+              onFailure: () => fail('Se cortó la transmisión.'),
+            });
             try {
               if (signal.aborted) return;
               state = 'answer';

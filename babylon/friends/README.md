@@ -1,10 +1,10 @@
 # Share the private game with one friend
 
-The host runs the same `http://127.0.0.1:18967/?art=original` page as the local player. The viewer receives the composited Chrome tab and its audio over WebRTC, including the HTML menus, full disc movie, and race effects. The viewer sends game keys and touch positions. It never opens the disc, downloads game assets, or selects a tab. Each seat starts at **Iniciar juego** in a new sandboxed Chrome instance.
+The host runs the private Babylon game. Each seat starts at **Iniciar juego** in a new sandboxed Chrome instance. The guest receives the tab and its audio over WebRTC, including the original menus, full disc movie, and textured race. The guest sends game keys and touch positions. It never opens the disc, downloads game assets, or selects a tab.
 
 ## Try it on loopback
 
-1. Keep the [official private preview](../README.md#play) running on port `18967`. Do not forward this port. The host needs Google Chrome, Node 22.18 or newer, and Go 1.24 or newer.
+1. Start the [private preview](../README.md#play) built from the **same revision** as the viewer. The default launcher expects it on loopback port `18967`. If this port already runs the older game, leave it alone and use a separate preview as described below. Never forward the source port. The host needs Google Chrome, Node 22.18 or newer, and Go 1.24 or newer.
 2. From `babylon/friends/`, run:
 
    ```sh
@@ -13,10 +13,20 @@ The host runs the same `http://127.0.0.1:18967/?art=original` page as the local 
    npm start
    ```
 
-3. Open the printed root URL in another browser. The available seat connects automatically. Tap **Iniciar juego** or press Enter. If your browser keeps the video muted, select **Activar sonido**. Use the game's own controls. Turn a phone sideways for a larger view.
+3. Open the printed root URL in another browser. The available seat connects automatically. Tap **Iniciar** or press Enter. Use **Sonido** to mute or unmute. On a phone, tap a menu row or use the arrows and **Elegir**. In the race, hold a direction with one thumb and **Saltar** with the other. Rotate the phone to move the controls beside the picture.
 4. Leave the page to release the seat. While the seat is occupied, a second viewer cannot watch or control it.
 
 Local mode uses `127.0.0.1:19177` and `127.0.0.1:19178`, separate from the tailnet staging ports. The launcher does not configure Tailscale, run a tunnel, or start the source game.
+
+## Use a separate source preview
+
+Build `babylon/` with `npm run build`. Freeze that `dist/` with `scripts/serve.mjs` in the same directory layout. Set `KUSNEMAN_PACK` to the existing private pack. Choose a free loopback port and run `PORT=<port> node scripts/serve.mjs --private` from the frozen `babylon/` directory. In the friends release wrapper, use `settings()` for `config` and pass that source port as a number to `openGame`. The guest URL does not change:
+
+```js
+const service = await start(config, args => openGame({ ...args, gamePort }));
+```
+
+`openGame` opens `/?art=original&presentation=stream` on that loopback port. The stream mode draws the race at the host tab's 960×720 resolution and removes the host's touchpad, skip, and sound controls. The viewer draws its own buttons outside the picture. The normal local URL keeps the low-resolution renderer and original controls. The disc textures and film are unchanged. WebRTC can still adapt delivery to the connection. An older preview lacks this presentation mode: the seat refuses to start rather than stream an enlarged 320×240 race. Updating just the viewer files is not a release.
 
 ## Allow a Tailscale friend
 
@@ -57,7 +67,7 @@ npm test
 npm run e2e
 ```
 
-The end-to-end check starts the source on an ephemeral loopback port and the viewer on `19180` with media on `19181`. It does not use the live preview or change any network configuration. It compares decoded viewer frames with the host tab, plays the full movie, measures decoded film and Web Audio, drives the menus and textured race with touch and keyboard, and checks seat admission and release. Set `SAVE_VIEWER_FRAMES=1` to keep screenshots in a new private temporary directory outside the repo. This is a local two-browser check, not a remote-device latency test.
+The end-to-end check starts the source on an ephemeral loopback port and the viewer on `19180` with media on `19181`. It does not use the live preview or change any network configuration. It compares decoded viewer frames with the host tab, plays the full movie, and measures decoded film and Web Audio. In an iPhone Chrome viewport it checks the WebGL drawing buffer, capture track, and decoded race dimensions. It holds steering and jump together in both orientations and checks release on rotation and cancellation. It also drives the race with a keyboard and checks seat admission and release. Set `SAVE_VIEWER_FRAMES=1` to keep screenshots in a new private temporary directory outside the repo. This is a local two-browser check, not a remote-device latency test.
 
 See the [pilot results and limitations](qa/RESULTS.md) for the measured direct, shaped, and staging runs.
 
