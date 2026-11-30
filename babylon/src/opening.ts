@@ -1,10 +1,5 @@
-import { drawTitleLettering, drawTitleRoad } from './titlePlate';
-import { mountTitlePerformer } from './titleStage';
-import authoredFilm from './media/intro.mp4?url';
-import authoredTheme from './media/intro-theme.wav?url';
-
-// Track 7 time at the final frame of the local cut (tools/title/README.md).
-const nativeThemeOffset = 6.49;
+import { drawTitleRoad } from './titlePlate';
+import { approachDuration, mountTitlePerformer } from './titleStage';
 
 function node<T extends HTMLElement>(id: string, type: { new (): T }) {
   const el = document.getElementById(id);
@@ -12,160 +7,112 @@ function node<T extends HTMLElement>(id: string, type: { new (): T }) {
   return el;
 }
 
-type Phase = 'ready' | 'film' | 'approach' | 'title';
+type Phase = 'ready' | 'film' | 'approach' | 'menu' | 'error';
 
-export async function opening({
-  privateMode,
-  active,
-  onGesture,
-  onStart,
-}: {
-  privateMode: boolean;
-  active: () => boolean;
-  onGesture: () => void;
-  onStart: () => void;
-}) {
+export async function opening({ onGesture, onMenu }: { onGesture: () => void; onMenu: () => void }) {
   const frame = node('title-frame', HTMLElement);
   const video = node('movie', HTMLVideoElement);
   const start = node('start', HTMLButtonElement);
-  const replay = node('replay', HTMLButtonElement);
   const skip = node('skip', HTMLButtonElement);
-  const hint = node('unlock-hint', HTMLElement);
+  const error = node('film-error', HTMLElement);
   drawTitleRoad(node('road', HTMLCanvasElement));
-  drawTitleLettering(node('lettering', HTMLCanvasElement));
-  const performer = await mountTitlePerformer(node('performer', HTMLCanvasElement), privateMode);
+  const performer = await mountTitlePerformer(node('performer', HTMLCanvasElement));
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const fadeSeconds = 0.22;
   let phase: Phase = 'ready';
   let seconds = 0;
-  let generation = 0;
-  let lastMediaTime = 0;
-  let stalledSeconds = 0;
-  let nativeFilm = false;
   video.volume = 0.72;
 
   function setPhase(next: Phase) {
     phase = next;
     frame.dataset.phase = next;
     video.hidden = next !== 'film';
-    start.hidden = next !== 'ready' && next !== 'title';
-    start.setAttribute('aria-label', next === 'ready' ? 'Ver introducción' : 'Pulsá Start');
-    replay.hidden = next !== 'title';
+    start.hidden = next !== 'ready' && next !== 'error';
+    start.textContent = next === 'error' ? 'Reintentar' : 'Iniciar juego';
     skip.hidden = next !== 'film' && next !== 'approach';
-    hint.hidden = next !== 'ready';
+    error.hidden = next !== 'error';
   }
-  function holdTitle() {
-    setPhase('title');
-    performer.frame(3.2);
-    start.focus({ preventScroll: true });
-  }
-  const stop = () => {
-    generation++;
+  function stop() {
+    performer.silence();
     video.onended = video.onerror = null;
     video.pause();
     video.removeAttribute('src');
     video.load();
-  };
-  const playTheme = (url: string, offset: number) => {
-    const id = ++generation;
-    video.onended = null;
-    video.onerror = () => {
-      if (id === generation && url !== authoredTheme) playTheme(authoredTheme, 0);
-    };
-    video.src = url;
+  }
+  function launch() {
+    stop();
+    frame.style.removeProperty('--shot-opacity');
+    setPhase('ready');
+    performer.frame('launch');
+    start.focus({ preventScroll: true });
+  }
+  function menu() {
+    performer.silence();
+    setPhase('menu');
     video.loop = true;
-    video.currentTime = offset;
+    video.src = '/__private/title.wav';
     void video.play().catch(() => {});
-  };
-  const leaveFilm = (animate: boolean, offset: number) => {
+    onMenu();
+  }
+  function approach() {
     stop();
-    if (animate && !reduced.matches) {
-      seconds = 0;
-      performer.frame(0);
-      setPhase('approach');
-    } else holdTitle();
-    playTheme(privateMode ? '/__private/title.wav' : authoredTheme, offset);
-  };
-  const playFilm = (native: boolean) => {
+    if (reduced.matches) return menu();
+    seconds = 0;
+    setPhase('approach');
+    performer.frame(0);
+  }
+  function failed() {
+    if (phase !== 'film') return;
     stop();
-    nativeFilm = native;
-    const id = generation;
+    setPhase('error');
+    start.focus({ preventScroll: true });
+  }
+  start.onclick = () => {
+    onGesture();
+    performer.unlockSound();
     setPhase('film');
-    lastMediaTime = stalledSeconds = 0;
     video.loop = false;
-    video.src = native ? '/__private/intro.mp4' : authoredFilm;
-    const failed = () => {
-      if (id !== generation || phase !== 'film') return;
-      if (native) playFilm(false);
-      else leaveFilm(true, 0);
-    };
+    video.src = '/__private/opening-full.mp4';
     video.onerror = failed;
-    video.onended = () => {
-      if (id === generation)
-        leaveFilm(!native, native ? nativeThemeOffset : privateMode ? 0 : video.duration);
-    };
-    void video.play().catch(failed);
+    video.onended = approach;
+    void video.play().catch((reason: unknown) => {
+      if (!(reason instanceof DOMException && reason.name === 'AbortError')) failed();
+    });
     skip.focus({ preventScroll: true });
   };
-  const skipIntro = () => {
-    if (phase === 'film') leaveFilm(false, nativeFilm || privateMode ? 0 : video.currentTime);
-    else if (phase === 'approach') holdTitle();
+  skip.onclick = () => {
+    if (phase === 'film') approach();
+    else if (phase === 'approach') menu();
   };
-  const activate = () => {
-    if (phase === 'ready') {
-      onGesture();
-      playFilm(privateMode);
-    } else if (phase === 'title') onStart();
-    else skipIntro();
-  };
-  start.onclick = activate;
-  node('intro', HTMLElement).addEventListener('click', (e) => {
-    if (phase === 'ready' && !(e.target instanceof Element && e.target.closest('button'))) activate();
-  });
-  replay.onclick = () => playFilm(privateMode);
-  skip.onclick = skipIntro;
   window.addEventListener('keydown', (e) => {
-    if (!active() || e.altKey || e.metaKey || e.ctrlKey) return;
-    if (!['Space', 'Enter', 'Escape'].includes(e.code)) return;
-    if (e.repeat) {
+    if (frame.closest('[hidden]') || e.altKey || e.metaKey || e.ctrlKey) return;
+    if (e.repeat && ['Space', 'Enter', 'Escape'].includes(e.code)) e.preventDefault();
+    else if (e.code === 'Escape' && !skip.hidden) {
       e.preventDefault();
-      return;
-    }
-    if (e.code === 'Escape') {
-      e.preventDefault();
-      skipIntro();
-    } else if (!(document.activeElement instanceof HTMLButtonElement)) {
-      e.preventDefault();
-      activate();
+      skip.click();
     }
   });
   document.addEventListener('visibilitychange', () => {
-    if (!video.hasAttribute('src')) return;
-    if (document.hidden) video.pause();
-    else void video.play().catch(() => {});
+    if (document.hidden) {
+      performer.silence();
+      video.pause();
+    } else if (video.hasAttribute('src')) void video.play().catch(() => {});
   });
-  setPhase('ready');
-  performer.frame(3.2);
   return {
-    holdTitle,
+    launch,
     stop,
     mute(muted: boolean) {
       video.muted = muted;
-      hint.textContent = muted ? 'Ver intro sin sonido' : 'Ver intro con sonido';
+      performer.mute(muted);
+      if (!muted && phase !== 'ready') performer.unlockSound();
     },
     tick(dt: number) {
-      if (phase === 'title' || phase === 'ready') performer.frame(3.2);
-      else if (phase === 'approach') {
-        seconds = reduced.matches ? 3.2 : seconds + dt;
-        if (seconds >= 3.2) holdTitle();
-        else performer.frame(seconds);
-      } else if (phase === 'film') {
-        stalledSeconds = video.currentTime === lastMediaTime ? stalledSeconds + dt : 0;
-        lastMediaTime = video.currentTime;
-        if (stalledSeconds > 10) {
-          if (nativeFilm) playFilm(false);
-          else leaveFilm(true, 0);
-        }
-      }
+      if (phase !== 'approach') return;
+      seconds += dt;
+      performer.frame(Math.min(seconds, approachDuration));
+      if (seconds >= approachDuration + fadeSeconds) menu();
+      else if (seconds > approachDuration)
+        frame.style.setProperty('--shot-opacity', String(1 - (seconds - approachDuration) / fadeSeconds));
     },
   };
 }

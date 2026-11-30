@@ -6,8 +6,8 @@ import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { contactShadow } from './contactShadow';
-import { buildCourier } from './art';
-import { buildStage } from './stage';
+import { loadDiscCourier } from './discCourier';
+import { loadDiscStreet } from './discStreet';
 import { advance, newRun, prompt, STEP } from './run';
 import { controls } from './input';
 import { Sounds } from './sound';
@@ -43,8 +43,7 @@ const soundButton = element('sound');
 async function boot() {
   const canvas = element('world');
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error('Canvas unavailable.');
-  const privateMode = new URLSearchParams(location.search).get('art') === 'original';
-  if (privateMode && !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname))
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname))
     throw new Error('The private art pack needs a loopback preview.');
   const engine = new Engine(
     canvas,
@@ -69,15 +68,11 @@ async function boot() {
   camera.minZ = 0.08;
   camera.maxZ = 155;
   const [courier, stage, intro] = await Promise.all([
-    privateMode
-      ? import('./discCourier').then((m) => m.loadDiscCourier(scene, '/__private/courier.json'))
-      : buildCourier(scene),
-    privateMode ? import('./discStreet').then((m) => m.loadDiscStreet(scene)) : buildStage(scene),
+    loadDiscCourier(scene, '/__private/courier.json'),
+    loadDiscStreet(scene),
     opening({
-      privateMode,
-      active: () => view === 'intro',
       onGesture: () => sound.unlock(),
-      onStart: () => {
+      onMenu: () => {
         show('menu');
         menu.open();
       },
@@ -106,7 +101,7 @@ async function boot() {
   const aim = Vector3.Zero();
   const resize = () => {
     engine.setHardwareScalingLevel(
-      Math.max(1, Math.min(innerWidth / 256, innerHeight / (privateMode ? 240 : 420))),
+      Math.max(1, Math.min(innerWidth / 256, innerHeight / 240)),
     );
     engine.resize();
   };
@@ -147,11 +142,10 @@ async function boot() {
   };
   const menu = mountLevelSelect({
     host: screens.menu,
-    privatePackUrl: privateMode ? '/__private/' : undefined,
     onPlay: start,
     onBack: () => {
       show('intro');
-      intro.holdTitle();
+      intro.launch();
     },
   });
   element('retry').onclick = start;
@@ -187,6 +181,7 @@ async function boot() {
   pose(0, 0, false);
   await scene.whenReadyAsync();
   show('intro');
+  intro.launch();
   let last = performance.now();
   document.addEventListener('visibilitychange', () => {
     input.reset();
@@ -223,7 +218,5 @@ async function boot() {
 boot().catch((error) => {
   console.error(error);
   screens.loading.textContent =
-    new URLSearchParams(location.search).get('art') === 'original'
-      ? 'No se pudo cargar el arte del disco. Abrí la vista local con el paquete extraído o quitá ?art=original para jugar con arte propio.'
-      : 'No pudimos abrir la calle. Usá un navegador con WebGL y volvé a cargar.';
+    'No se pudo cargar el juego. Abrí la vista local con el paquete del disco PS1 y un navegador con WebGL.';
 });

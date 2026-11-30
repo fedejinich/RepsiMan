@@ -25,7 +25,7 @@ async function serve(t, script, pack, privateMode) {
   return new URL(url).origin;
 }
 
-test('intro media is range-readable only through the proper edition', async (t) => {
+test('only the loopback pack route streams the full opening', async (t) => {
   const work = await mkdtemp(join(tmpdir(), 'kusneman-media-test-'));
   t.after(() => rm(work, { recursive: true, force: true }));
   const pack = join(work, 'pack');
@@ -35,31 +35,31 @@ test('intro media is range-readable only through the proper edition', async (t) 
   await Promise.all([pack, join(dist, 'assets'), scripts].map((path) => mkdir(path, { recursive: true })));
   await Promise.all([
     copyFile(new URL('./serve.mjs', import.meta.url), script),
-    writeFile(join(pack, 'intro.mp4'), '0123456789'),
+    writeFile(join(pack, 'opening-full.mp4'), '0123456789'),
+    writeFile(join(pack, 'intro.mp4'), 'retired short cut'),
     writeFile(join(pack, 'kusne-head.webp'), 'test-head'),
     writeFile(join(pack, 'other.mp4'), 'not-approved'),
     symlink(join(pack, 'other.mp4'), join(pack, 'title.wav')),
-    writeFile(join(dist, 'assets', 'intro-abc123.mp4'), 'authored'),
+    writeFile(join(dist, 'index.html'), 'game'),
   ]);
 
   const [site, local] = await Promise.all([serve(t, script, pack, false), serve(t, script, pack, true)]);
   const get = (origin, path, options) => fetch(new URL(path, origin), options);
   for (const origin of [site, local]) {
-    const authored = await get(origin, '/assets/intro-abc123.mp4');
-    assert.equal(authored.headers.get('content-type'), 'video/mp4');
-    assert.equal(await authored.text(), 'authored');
+    assert.equal(await (await get(origin, '/')).text(), 'game');
+    assert.equal((await get(origin, '/__private/intro.mp4')).status, 404);
     assert.equal((await get(origin, '/__private/other.mp4')).status, 404);
     assert.equal((await get(origin, '/__private/title.wav')).status, 404);
     assert.equal((await get(origin, '/kusne-head.webp')).status, 404);
   }
-  for (const name of ['intro.mp4', 'kusne-head.webp']) {
+  for (const name of ['opening-full.mp4', 'kusne-head.webp']) {
     assert.equal((await get(site, `/__private/${name}`)).status, 404);
   }
   const head = await get(local, '/__private/kusne-head.webp');
   assert.equal(head.headers.get('content-type'), 'image/webp');
   assert.equal(await head.text(), 'test-head');
 
-  const movie = '/__private/intro.mp4';
+  const movie = '/__private/opening-full.mp4';
   const metadata = await get(local, movie, { method: 'HEAD' });
   assert.equal(metadata.headers.get('accept-ranges'), 'bytes');
   assert.equal(metadata.headers.get('content-length'), '10');

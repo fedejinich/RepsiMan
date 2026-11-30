@@ -8,7 +8,6 @@ type MenuOptions = {
   host: HTMLElement;
   onPlay: (level: LevelId) => void;
   onBack: () => void;
-  privatePackUrl?: '/__private/';
 };
 
 type Face = { vertices: Vector3[]; color: readonly [number, number, number] };
@@ -75,7 +74,7 @@ function capMesh(): Face[] {
 }
 
 const cap = capMesh();
-function drawCap(ctx: CanvasRenderingContext2D, time: number, page: Page) {
+function drawCap(ctx: CanvasRenderingContext2D, time: number) {
   const rotation = Matrix.RotationYawPitchRoll(
     -0.1 - time * 0.52,
     0.13 + 0.09 * Math.sin(time),
@@ -91,12 +90,12 @@ function drawCap(ctx: CanvasRenderingContext2D, time: number, page: Page) {
       return { points, shade, color, depth: points.reduce((sum, p) => sum + p.z, 0) / points.length };
     })
     .sort((a, b) => a.depth - b.depth);
-  const y = (page === 'new' ? 117 : 107) + 2 * Math.sin(time * 1.1);
+  const y = 14 + 2 * Math.sin(time * 1.1);
   for (const { points, shade, color } of polygons) {
     ctx.beginPath();
     points.forEach((p, index) => {
       const scale = 270 / (270 - p.z);
-      const x = Math.round(160 + p.x * scale),
+      const x = Math.round(p.x * scale),
         py = Math.round(y - p.y * scale);
       if (index) ctx.lineTo(x, py);
       else ctx.moveTo(x, py);
@@ -136,7 +135,7 @@ function drawRow(ctx: CanvasRenderingContext2D, row: Row, offset: number, select
   ctx.restore();
 }
 
-export function mountLevelSelect({ host, onPlay, onBack, privatePackUrl }: MenuOptions) {
+export function mountLevelSelect({ host, onPlay, onBack }: MenuOptions) {
   const screen = document.createElement('section');
   screen.className = 'ps-menu';
   screen.hidden = true;
@@ -260,20 +259,32 @@ export function mountLevelSelect({ host, onPlay, onBack, privatePackUrl }: MenuO
     ctx.fillStyle = 'black';
     ctx.fillRect(0, 0, 320, 240);
     const time = motion.matches ? 0 : (now - opened) / 1000;
+    ctx.save();
+    if (page === 'new') ctx.translate(160, 169);
+    else {
+      ctx.translate(255, 145);
+      ctx.scale(0.76, 0.76);
+    }
     if (portrait?.naturalWidth) {
-      const height = page === 'new' ? 164 : 190;
-      const scale = Math.min(height / portrait.naturalHeight, 126 / portrait.naturalWidth);
+      const scale = Math.min(98 / portrait.naturalHeight, 112 / portrait.naturalWidth);
       const w = portrait.naturalWidth * scale,
         h = portrait.naturalHeight * scale;
       ctx.save();
-      ctx.translate(160, 127 + 2 * Math.sin(time));
+      ctx.translate(0, 2 * Math.sin(time));
       ctx.rotate(Math.sin(time * 0.8) * 0.15);
       ctx.scale(0.92 + Math.cos(time * 0.7) * 0.08, 1);
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(portrait, -w / 2, -h / 2, w, h);
       ctx.restore();
-    } else drawCap(ctx, time, page);
+    } else drawCap(ctx, time);
+    ctx.restore();
     rows.forEach((row, index) => {
+      ctx.save();
+      if (page === 'levels' && row.left) {
+        ctx.beginPath();
+        ctx.rect(0, 0, 200, 240);
+        ctx.clip();
+      }
       const age = now - (leaving?.at ?? entered) - index * 17;
       const t = Math.min(1, Math.max(0, age / 185));
       const offset = motion.matches ? 0 : leaving ? 360 * t * t : -360 * (1 - t) ** 2;
@@ -285,18 +296,15 @@ export function mountLevelSelect({ host, onPlay, onBack, privatePackUrl }: MenuO
         ctx.globalAlpha = 1;
       }
       drawRow(ctx, row, offset, !leaving && offset === 0 && row.button === document.activeElement);
+      ctx.restore();
     });
   };
   return {
     open() {
       if (!screen.hidden) return;
-      if (
-        !portrait &&
-        privatePackUrl === '/__private/' &&
-        ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
-      ) {
+      if (!portrait) {
         portrait = new Image();
-        portrait.src = privatePackUrl + 'kusne-head.webp';
+        portrait.src = '/__private/kusne-head.webp';
       }
       screen.hidden = false;
       opened = performance.now();

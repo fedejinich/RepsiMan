@@ -105,24 +105,53 @@ button:focus-visible {
 }
 #start {
   position: absolute;
-  left: 22%;
-  top: 55%;
-  width: 56%;
-  height: max(12%, 44px);
-  background: transparent;
-  border: 0;
+  left: 50%;
+  bottom: 2.8%;
+  transform: translateX(-50%);
+  min-height: clamp(32px, 10.5cqw, 48px);
+  padding: 0.36em 1.1em;
+  border: 2px solid #ffe463;
+  border-radius: 2em;
+  color: #fff2a0;
+  background: #17120ef5;
+  box-shadow: 0 3px 0 #471e18;
+  font: italic 900 clamp(14px, 3cqw, 29px) / 1 Arial, sans-serif;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
-#start:focus-visible {
-  outline: 1px dashed #fff9;
-  outline-offset: -2px;
+#start::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
 }
-#title-frame[data-phase='ready'] {
-  pointer-events: auto;
-  cursor: pointer;
+#start:is(:hover, :focus-visible) {
+  background: #3d2417;
 }
-#title-frame[data-phase='film'] :is(#title, #lettering, #start),
-#title-frame[data-phase='approach'] :is(#title, #lettering, #start) {
+#title-credit {
+  position: absolute;
+  inset: 7% 0 auto;
+  text-align: center;
+  color: #fff;
+  text-shadow: 1px 1px 2px #000, -1px -1px 2px #000;
+  font: bold clamp(9px, 1.9cqw, 17px) / 1 Arial, sans-serif;
+}
+#film-error {
+  position: absolute;
+  inset: 47% 5% auto;
+  margin: 0;
+  padding: 0.65em;
+  text-align: center;
+  color: white;
+  background: #121019ed;
+}
+#title-frame:is([data-phase='film'], [data-phase='approach']) :is(#title, #title-credit) {
   visibility: hidden;
+}
+#title-frame[data-phase='approach'] {
+  background: black;
+}
+#title-frame[data-phase='approach'] :is(#road, #performer) {
+  opacity: var(--shot-opacity, 1);
 }
 .transport {
   position: absolute;
@@ -131,9 +160,9 @@ button:focus-visible {
   align-items: center;
   justify-content: center;
   min-height: max(7.8%, 32px);
+  pointer-events: none;
 }
 .transport button,
-#unlock-hint,
 #sound {
   font: 650 clamp(10px, 1.5cqw, 14px) / 1.3 var(--mono);
   color: #e5e5e0;
@@ -148,12 +177,6 @@ button:focus-visible {
   background: transparent;
   border: 0;
   padding: 8px;
-}
-#unlock-hint {
-  color: #f5f5ef;
-}
-#replay {
-  margin-right: auto;
 }
 #skip {
   margin-left: auto;

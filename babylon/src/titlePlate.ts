@@ -45,22 +45,3 @@ export function drawTitleRoad(canvas: HTMLCanvasElement) {
   }
   ctx.putImageData(frame, 0, 0);
 }
-
-export function drawTitleLettering(canvas: HTMLCanvasElement) {
-  const ctx = context(canvas);
-  const line = (text: string, y: number, fit: number, font: string) => {
-    ctx.save();
-    ctx.font = font;
-    ctx.textAlign = 'center';
-    ctx.translate(width / 2, y);
-    ctx.scale(fit / ctx.measureText(text).width, 1);
-    ctx.fillStyle = '#10121a';
-    ctx.fillText(text, 1, 1.5);
-    ctx.fillStyle = '#faf9ef';
-    ctx.fillText(text, 0, 0);
-    ctx.restore();
-  };
-  line('PULSÁ START', 150, 154, 'italic 1000 15px Arial, sans-serif');
-  line('KUSNEMAN!  ·  Primer reparto', 201, 156, '600 9px Arial, sans-serif');
-  line('Una versión de Federico Jinich', 212, 168, '600 9px Arial, sans-serif');
-}

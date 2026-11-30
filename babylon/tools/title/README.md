@@ -15,12 +15,3 @@ The importer writes `opening-full.mp4` under `~/Library/Application Support/Kusn
 The opening has 801 consecutive MDEC frames at 320 x 240 and 15 fps. Its 501 stereo XA blocks contain 1,010,016 samples per channel at 18,900 Hz. The last block carries the end-of-file flag. The H.264 picture runs for 53.400 seconds. The AAC track retains the original audio through 53.440 seconds. Both start at zero.
 
 The film shows the original live-action actor, location, and branded can, not Kusne. It includes the original fade to black. The subsequent Kusne approach and title cue belong to Babylon, not this file.
-
-## Regenerate the disc-free opening
-
-The shared edition has its own authored alley vignette and score. Its [voice recording](../../../mods/kusneman/audio/README.md) does not use disc audio. To regenerate only the shared media, run:
-
-```sh
-uv run --with numpy==2.4.4 --with pillow==13.0.0 \
-  python babylon/tools/title/render_intro.py babylon/src/media
-```

@@ -15,7 +15,7 @@ const inside = (base, path) => {
 };
 if (privateMode && (!pack || inside(root, pack)))
   throw new Error('Set KUSNEMAN_PACK to a generated asset directory outside this checkout.');
-const files = new Set(['courier.json', 'stage-original.glb', 'title.wav', 'intro.mp4', 'kusne-head.webp']);
+const files = new Set(['courier.json', 'stage-original.glb', 'title.wav', 'opening-full.mp4', 'kusne-head.webp']);
 const mime = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
@@ -81,5 +81,5 @@ const server = createServer(async (req, res) => {
   }
 });
 server.listen(port, '127.0.0.1', () => {
-  console.log(`http://127.0.0.1:${server.address().port}/${privateMode ? '?art=original' : ''}`);
+  console.log(`http://127.0.0.1:${server.address().port}/`);
 });

@@ -1,235 +1,202 @@
 import { test, expect } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 
-async function open(page, query = '') {
-  const requests = [];
-  const errors = [];
-  page.on('request', (req) => requests.push(req.url()));
-  page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(`/${query}`);
-  await expect(page.getByRole('button', { name: 'Ver introducción' })).toBeVisible({ timeout: 25_000 });
-  return () => {
-    expect(errors).toEqual([]);
-    expect(
-      requests.filter(
-        (u) => !u.startsWith(new URL(page.url()).origin) && !u.startsWith('blob:') && !u.startsWith('data:'),
-      ),
-    ).toEqual([]);
-    if (!query) expect(requests.filter((u) => u.includes('/__private/'))).toEqual([]);
-    return requests;
-  };
-}
+const moviePath = '/__private/opening-full.mp4';
 const shoot = (page, info, name) => page.screenshot({ path: info.outputPath(`${name}.png`) });
-const phase = (page, value) =>
-  expect(page.locator('#title-frame')).toHaveAttribute('data-phase', value, { timeout: 15_000 });
-const atTime = (page, s) =>
-  page.waitForFunction((s) => Number(document.querySelector('#time').textContent.split(':')[1]) >= s, s);
-const movieAt = (page, s) =>
-  page.waitForFunction((s) => {
-    const m = document.querySelector('#movie');
-    return !m.hidden && !m.paused && m.currentTime >= s;
-  }, s);
-async function recordAudio(page, info, name) {
-  const result = await page.evaluate(async () => {
+const atTime = (page, s) => page.waitForFunction((s) => Number(document.querySelector('#time').textContent.split(':')[1]) >= s, s);
+const movieAt = (page, s) => page.waitForFunction((s) => {
+  const video = document.querySelector('#movie');
+  return !video.hidden && !video.paused && video.currentTime >= s;
+}, s);
+
+async function touchStart(page, selector) {
+  const box = await page.locator(selector).boundingBox();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+  });
+  return () => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+async function movieTrace(page) {
+  await page.evaluate(() => {
     const movie = document.querySelector('#movie');
-    const sourceUrl = movie.currentSrc;
-    const stream = new MediaStream(movie.captureStream().getAudioTracks());
+    const frame = document.querySelector('#title-frame');
+    window.openingTrace = [];
+    const record = (event) => window.openingTrace.push({
+      event, phase: frame.dataset.phase, url: movie.currentSrc, time: movie.currentTime,
+      duration: movie.duration, speed: movie.playbackRate, at: performance.now(),
+    });
+    for (const kind of ['playing', 'ended', 'seeking', 'ratechange'])
+      movie.addEventListener(kind, () => record(kind), { capture: true });
+    new MutationObserver(() => record('phase')).observe(frame, { attributes: true, attributeFilter: ['data-phase'] });
+  });
+}
+
+async function recordFilmAudio(page, info) {
+  const data = await page.locator('#movie').evaluate(async (video) => {
+    const stream = new MediaStream(video.captureStream().getAudioTracks());
     const ctx = new AudioContext();
     await ctx.resume();
-    const input = ctx.createMediaStreamSource(stream);
     const analyser = ctx.createAnalyser();
-    input.connect(analyser);
+    ctx.createMediaStreamSource(stream).connect(analyser);
     const samples = new Float32Array(analyser.fftSize);
     const recorder = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' });
     const chunks = [];
     recorder.ondataavailable = (e) => chunks.push(e.data);
-    const recorded = new Promise((resolve) => {
-      recorder.onstop = () => resolve(new Blob(chunks));
-    });
+    const recorded = new Promise((resolve) => { recorder.onstop = () => resolve(new Blob(chunks)); });
     recorder.start();
     let peakRms = 0;
     for (let i = 0; i < 12; i++) {
       await new Promise((resolve) => setTimeout(resolve, 50));
       analyser.getFloatTimeDomainData(samples);
-      peakRms = Math.max(
-        peakRms,
-        Math.sqrt(samples.reduce((sum, value) => sum + value ** 2, 0) / samples.length),
-      );
+      peakRms = Math.max(peakRms, Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length));
     }
     recorder.stop();
-    const audio = new Uint8Array(await (await recorded).arrayBuffer());
-    input.disconnect();
+    const bytes = [...new Uint8Array(await (await recorded).arrayBuffer())];
     await ctx.close();
-    return { peakRms, sourceUrl, muted: movie.muted, volume: movie.volume, audio: [...audio] };
+    return { bytes, peakRms, muted: video.muted };
   });
-  expect(result.muted).toBe(false);
-  expect(result.volume).toBeGreaterThan(0);
-  expect(result.peakRms).toBeGreaterThan(0.001);
-  const { audio, ...measurement } = result;
-  await writeFile(info.outputPath(`${name}.webm`), Buffer.from(audio));
-  await writeFile(info.outputPath(`${name}.json`), JSON.stringify(measurement));
+  expect(data.muted).toBe(false);
+  expect(data.peakRms).toBeGreaterThan(0.001);
+  await writeFile(info.outputPath('movie-audio.webm'), Buffer.from(data.bytes));
+  return data.peakRms;
 }
-async function touchStart(page, selector) {
-  const box = await page.locator(selector).boundingBox();
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Input.dispatchTouchEvent', {
-    type: 'touchStart',
-    touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+
+for (const touch of [false, true]) {
+  test.describe(touch ? 'portrait touch' : 'desktop keyboard', () => {
+    if (touch) test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+    test('complete film and approach open the menu, then play the textured level', async ({ page }, info) => {
+      test.skip(!process.env.KUSNEMAN_PACK, 'Requires the local disc pack.');
+      test.setTimeout(135_000);
+      const paths = [];
+      const errors = [];
+      const external = [];
+      page.on('request', (req) => {
+        const url = new URL(req.url());
+        if (url.protocol === 'http:' || url.protocol === 'https:') {
+          paths.push(url.pathname);
+          if (url.origin !== info.project.use.baseURL) external.push(url.origin);
+        }
+      });
+      page.on('pageerror', (e) => errors.push(String(e)));
+      const activate = (button) => touch ? button.tap() : page.keyboard.press('Enter');
+      await page.goto(touch ? '/?art=original' : '/');
+      const start = page.getByRole('button', { name: 'Iniciar juego' });
+      await expect(start).toBeFocused({ timeout: 25_000 });
+      await shoot(page, info, '01-launch');
+      expect(paths.filter((p) => /\.(mp4|wav)$/.test(p))).toEqual([]);
+      await expect(page.locator('#movie')).not.toHaveAttribute('src', /.+/);
+      await movieTrace(page);
+      await activate(start);
+      await movieAt(page, 1);
+      await shoot(page, info, '02-opening');
+      const rms = await recordFilmAudio(page, info);
+      await movieAt(page, 27);
+      await shoot(page, info, '03-full-movie-midpoint');
+      await movieAt(page, 50);
+      await shoot(page, info, '04-final-shot');
+      const frame = page.locator('#title-frame');
+      await expect(frame).toHaveAttribute('data-phase', 'approach', { timeout: 12_000 });
+      await expect(page.locator('#movie')).not.toHaveAttribute('src', /.+/);
+      await shoot(page, info, '05-approach-far');
+      await page.waitForTimeout(4000);
+      await shoot(page, info, '06-approach-mid');
+      await page.waitForTimeout(3400);
+      await shoot(page, info, '07-approach-near');
+      const newGame = page.getByRole('button', { name: 'Nueva partida' });
+      await expect(newGame).toBeFocused({ timeout: 10_000 });
+      const trace = await page.evaluate(() => window.openingTrace);
+      const ended = trace.find((e) => e.event === 'ended');
+      expect(new URL(ended.url).pathname).toBe(moviePath);
+      expect(ended.duration).toBeCloseTo(53.44, 1);
+      expect(ended.time).toBeCloseTo(ended.duration, 1);
+      const playing = trace.find((e) => e.event === 'playing');
+      expect(ended.at - playing.at).toBeGreaterThan(52_000);
+      expect(trace.filter((e) => e.event === 'seeking' || e.event === 'ratechange')).toEqual([]);
+      expect(trace.filter((e) => e.event === 'phase').map((e) => e.phase)).toEqual(['film', 'approach', 'menu']);
+      const approach = trace.find((e) => e.phase === 'approach');
+      expect(trace.find((e) => e.phase === 'menu').at - approach.at).toBeGreaterThan(8200);
+      await page.waitForTimeout(320);
+      await shoot(page, info, '08-nueva-partida');
+      await activate(newGame);
+      const level = page.getByRole('button', { name: 'Nivel 1 · El barrio' });
+      await expect(level).toBeFocused();
+      await page.waitForTimeout(350);
+      await shoot(page, info, '09-level-select');
+      await activate(level);
+      await atTime(page, 3.4);
+      await shoot(page, info, '10-textured-street');
+      await atTime(page, 5.05);
+      await shoot(page, info, '11-first-car');
+      await expect(page.getByRole('heading', { name: '¡Chocaste!' })).toBeVisible({ timeout: 15_000 });
+      const retry = page.getByRole('button', { name: 'Reintentar' });
+      if (!touch) {
+        await page.keyboard.press('Tab');
+        await expect(retry).toBeFocused();
+      }
+      await activate(retry);
+      await page.waitForFunction(() => document.querySelector('#cue').textContent === '¡Saltá ahora!');
+      let release;
+      if (touch) release = await touchStart(page, '#jump');
+      else {
+        await page.keyboard.down('Space');
+        release = () => page.keyboard.up('Space');
+      }
+      await atTime(page, 5.55);
+      await shoot(page, info, '12-jump');
+      await expect(page.getByRole('heading', { name: '¡Entrega hecha!' })).toBeVisible();
+      await release();
+      await shoot(page, info, '13-delivered');
+      if (touch) {
+        await retry.tap();
+        await expect(page.locator('#race')).toBeVisible();
+        const stop = await touchStart(page, '#right');
+        await expect(page.getByRole('heading', { name: 'Lo esquivaste.' })).toBeVisible({ timeout: 15_000 });
+        await stop();
+      }
+      expect(paths).toEqual(expect.arrayContaining(['/__private/courier.json', '/__private/stage-original.glb', moviePath]));
+      expect(new Set(paths.filter((p) => p.endsWith('.mp4')))).toEqual(new Set([moviePath]));
+      expect(external).toEqual([]);
+      expect(errors).toEqual([]);
+      await writeFile(info.outputPath('playback.json'), JSON.stringify({ rms, trace, assets: [...new Set(paths.filter((p) => p.startsWith('/__private/')))] }, null, 2));
+    });
   });
-  return () => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-}
-async function jumpAtCue(page, touch = false) {
-  await page.waitForFunction(() => document.querySelector('#cue').textContent === '¡Saltá ahora!');
-  if (touch) return touchStart(page, '#jump');
-  await page.keyboard.down('Space');
-  return () => page.keyboard.up('Space');
-}
-async function throughMenus(page, activate, info) {
-  await activate('#start');
-  await expect(page.locator('#menu-new')).toBeFocused();
-  await activate('#menu-new');
-  await expect(page.locator('#menu-level-barrio')).toBeFocused();
-  if (info) {
-    await page.waitForTimeout(300);
-    await shoot(page, info, 'level-select');
-  }
-  await activate('#menu-level-barrio');
-  await expect(page.locator('#race')).toBeVisible();
-  await expect(page.locator('#movie')).not.toHaveAttribute('src', /.+/);
 }
 
-test('authored opening, audible film, approach, title, menus, impact and delivery', async ({
-  page,
-}, info) => {
-  const check = await open(page);
-  await phase(page, 'ready');
-  await page.keyboard.press('Enter');
-  await movieAt(page, 0.3);
-  await shoot(page, info, 'authored-film');
-  await recordAudio(page, info, 'authored-film-audio');
-  await phase(page, 'approach');
-  await page.waitForTimeout(1200);
-  await shoot(page, info, 'authored-approach');
-  await phase(page, 'title');
-  await shoot(page, info, 'authored-title');
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#menu-new')).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#menu-level-barrio')).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#menu-new')).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#start')).toBeFocused();
-  await throughMenus(page, () => page.keyboard.press('Enter'), info);
-  await expect(page.getByRole('heading', { name: '¡Chocaste!' })).toBeVisible({ timeout: 25_000 });
-  await shoot(page, info, 'impact');
-  await page.getByRole('button', { name: 'Reintentar' }).click();
-  const release = await jumpAtCue(page);
-  await atTime(page, 5.5);
-  await shoot(page, info, 'jump');
-  await expect(page.getByRole('heading', { name: '¡Entrega hecha!' })).toBeVisible();
-  await release();
-  await shoot(page, info, 'delivered');
-  check();
-});
-
-test('portrait: mute, skip, replay, back, touch steering and jump', async ({ browser }, info) => {
-  const context = await browser.newContext({
-    baseURL: info.project.use.baseURL,
-    viewport: { width: 390, height: 844 },
-    hasTouch: true,
-    isMobile: true,
-    deviceScaleFactor: 1,
-    reducedMotion: 'reduce',
-  });
-  const page = await context.newPage();
-  const check = await open(page);
-  await page.locator('#sound').tap();
-  await page.locator('#start').tap();
-  await movieAt(page, 0.1);
-  await expect(page.locator('#movie')).toHaveJSProperty('muted', true);
-  await page.locator('#skip').tap();
-  await phase(page, 'title');
-  await page.locator('#replay').tap();
-  await movieAt(page, 0.2);
-  await phase(page, 'title');
-  expect(await page.locator('audio,video').count()).toBe(1);
-  await shoot(page, info, 'portrait-title');
-  const box = await page.locator('#title-frame').boundingBox();
-  expect(box.width / box.height).toBeCloseTo(4 / 3, 2);
-  await page.locator('#start').tap();
-  await page.locator('#menu-back').tap();
-  await expect(page.locator('#start')).toBeFocused();
-  await throughMenus(page, (selector) => page.locator(selector).tap());
-  const stop = await touchStart(page, '#right');
-  await expect(page.getByRole('heading', { name: 'Lo esquivaste.' })).toBeVisible({ timeout: 25_000 });
-  await stop();
-  await page.locator('#retry').tap();
-  const release = await jumpAtCue(page, true);
-  await expect(page.getByRole('heading', { name: '¡Entrega hecha!' })).toBeVisible();
-  await release();
-  await shoot(page, info, 'portrait-delivered');
-  check();
-  await context.close();
-});
-
-test('unavailable movie: land on title without entering the menus or race', async ({ page }) => {
-  await page.route('**/*.mp4', (route) => route.fulfill({ status: 404, body: '' }));
-  await open(page);
-  await page.locator('#start').click();
-  await phase(page, 'title');
-  await expect(page.locator('#menu')).toBeHidden();
-  await expect(page.locator('#race')).toBeHidden();
-});
-
-test('private pack: opening film, native approach, title cue, first car and successful jump', async ({
-  page,
-  request,
-}, info) => {
-  if (!process.env.KUSNEMAN_PACK) {
-    await page.goto('/?art=original');
-    await expect(page.locator('#loading')).toContainText('No se pudo cargar el arte del disco');
+test('missing pack reports a local error on both launch URLs', async ({ page }) => {
+  await page.route('**/__private/**', (route) => route.fulfill({ status: 404, body: '' }));
+  for (const route of ['/', '/?art=original']) {
+    await page.goto(route);
+    await expect(page.getByRole('status')).toContainText('paquete del disco PS1');
     await expect(page.locator('#start')).toBeHidden();
-    expect((await request.get('/__private/courier.json')).status()).toBe(404);
-    return;
+    await expect(page.locator('#race')).toBeHidden();
   }
-  const check = await open(page, '?art=original');
-  expect(check().some((u) => u.endsWith('/title.wav') || u.endsWith('/intro.mp4'))).toBe(false);
-  const nativeFilm = (await request.head('/__private/intro.mp4')).ok();
-  await page.locator('#start').click();
-  await movieAt(page, 0.4);
-  await recordAudio(page, info, 'private-film-audio');
-  if (nativeFilm) {
-    await movieAt(page, 6.55);
-    await shoot(page, info, '01-native-running-approach');
-  }
-  await phase(page, 'title');
-  await recordAudio(page, info, 'private-title-audio');
-  await shoot(page, info, '02-private-title');
-  await page.locator('#start').click();
-  await expect(page.locator('#menu-new')).toBeFocused();
-  await page.waitForTimeout(350);
-  await shoot(page, info, '03-private-new-game');
-  await page.locator('#menu-new').click();
-  await expect(page.locator('#menu-level-barrio')).toBeFocused();
-  await page.waitForTimeout(350);
-  await shoot(page, info, '04-private-level');
-  await page.locator('#menu-level-barrio').click();
-  await expect(page.locator('#movie')).not.toHaveAttribute('src', /.+/);
-  await atTime(page, 3.4);
-  await shoot(page, info, '05-private-street');
-  await atTime(page, 5.1);
-  await shoot(page, info, '06-private-first-car');
-  await page.waitForFunction(() => document.querySelector('#cue').textContent === '¡Choque!');
-  await shoot(page, info, '07-private-impact');
-  await page.locator('#retry').click();
-  const release = await jumpAtCue(page);
-  await atTime(page, 5.55);
-  await shoot(page, info, '08-private-jump');
-  await expect(page.getByRole('heading', { name: '¡Entrega hecha!' })).toBeVisible();
-  await shoot(page, info, '09-private-delivery');
-  await release();
-  expect(check().some((u) => u.endsWith('/__private/courier.json'))).toBe(true);
-  expect(check().some((u) => u.endsWith('/__private/stage-original.glb'))).toBe(true);
-  expect((await request.get('/__private/')).status()).toBe(404);
+});
+
+test('a playback interruption does not truncate the movie', async ({ page }) => {
+  test.skip(!process.env.KUSNEMAN_PACK, 'Requires the local disc pack.');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Iniciar juego' }).click();
+  await movieAt(page, 0.3);
+  await page.locator('#movie').evaluate((v) => v.pause());
+  await page.waitForTimeout(11_000);
+  await expect(page.locator('#title-frame')).toHaveAttribute('data-phase', 'film');
+  await page.locator('#movie').evaluate((v) => v.play());
+  await movieAt(page, 1.5);
+});
+
+test('missing film offers retry, without substituting a clip or starting the level', async ({ page }) => {
+  test.skip(!process.env.KUSNEMAN_PACK, 'Requires the local models.');
+  const films = [];
+  page.on('request', (req) => { if (req.url().endsWith('.mp4')) films.push(new URL(req.url()).pathname); });
+  await page.route(`**${moviePath}`, (route) => route.fulfill({ status: 404, body: '' }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Iniciar juego' }).click();
+  await expect(page.getByRole('alert')).toContainText('opening-full.mp4');
+  await expect(page.locator('#menu')).toBeHidden();
+  await page.unroute(`**${moviePath}`);
+  await page.getByRole('button', { name: 'Reintentar' }).click();
+  await movieAt(page, 0.3);
+  expect(new Set(films)).toEqual(new Set([moviePath]));
 });

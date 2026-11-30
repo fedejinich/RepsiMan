@@ -18,7 +18,7 @@
           <canvas id="road" aria-hidden="true"></canvas>
           <canvas id="performer" aria-hidden="true"></canvas>
           <h1 id="title"><img src="../web/assets/title-logo-recompiled.png" alt="¡Kusneman!" /></h1>
-          <canvas id="lettering" aria-hidden="true"></canvas>
+          <div id="title-credit">Una versión de Federico Jinich</div>
           <video
             id="movie"
             playsinline
@@ -26,10 +26,9 @@
             aria-label="Película de introducción de Kusneman"
             hidden
           ></video>
-          <button id="start" type="button" aria-label="Ver introducción"></button>
+          <p id="film-error" role="alert" hidden>No se pudo reproducir la película. Verificá opening-full.mp4 en el paquete local.</p>
+          <button id="start" type="button">Iniciar juego</button>
           <div class="transport">
-            <button id="replay" type="button" hidden>Repetir intro</button>
-            <span id="unlock-hint">Ver intro con sonido</span>
             <button id="skip" type="button" hidden>Saltar intro ▸</button>
           </div>
         </div>
